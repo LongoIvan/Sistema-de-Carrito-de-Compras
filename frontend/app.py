@@ -24,8 +24,6 @@ def _inicializar_estado() -> None:
 
 def _render_sidebar_contexto() -> None:
     with st.sidebar:
-        st.markdown("### 🛒 Carrito de Compras")
-        st.divider()
         id_usuario = st.session_state.get("id_usuario")
         id_carrito = st.session_state.get("id_carrito")
         estado_carrito = st.session_state.get("estado_carrito", "Sin carrito")
@@ -40,9 +38,8 @@ def _render_sidebar_contexto() -> None:
 
 def main() -> None:
     _inicializar_estado()
-    _render_sidebar_contexto()
-    
-    pagina_home = st.Page("pages/home.py", title="home", icon="📊", default=True)
+
+    pagina_home = st.Page("pages/home.py", title="Home", icon="📊", default=True)
     pagina_usuario = st.Page("pages/usuarios.py", title="Usuarios", icon="👤")
     pagina_producto = st.Page("pages/productos.py", title="Productos", icon="📦")
     pagina_carrito = st.Page("pages/carritos.py", title="Carrito", icon="🛍️")
@@ -51,10 +48,26 @@ def main() -> None:
         {
             "General": [pagina_home],
             "Gestión": [pagina_usuario, pagina_producto, pagina_carrito],
-        }
+        },
+        position="hidden"
     )
-    nav.run()
 
+    with st.sidebar:
+        st.markdown("### 🛒 Carrito de Compras")
+        st.divider()
+
+        st.caption("General")
+        st.page_link(pagina_home)
+
+        st.caption("Gestión")
+        st.page_link(pagina_usuario)
+        st.page_link(pagina_producto)
+        st.page_link(pagina_carrito)
+        st.divider()        
+
+    _render_sidebar_contexto()
+
+    nav.run()
 
 if __name__ == "__main__":
     main()

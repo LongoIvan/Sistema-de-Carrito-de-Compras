@@ -62,7 +62,7 @@ def render_usuario() -> None:
     id_actual = int(st.session_state.get("id_usuario") or 1)
 
     # ---------------------------------------------------------
-    # 1. USUARIO ACTIVO EN SESIÓN (SIN LOGIN)
+    # USUARIO ACTIVO EN SESIÓN (SIN LOGIN)
     # ---------------------------------------------------------
     st.subheader("Usuario activo en sesión")
     col_id, col_fijar = st.columns([2, 1])
@@ -81,7 +81,7 @@ def render_usuario() -> None:
     st.divider()
 
     # ---------------------------------------------------------
-    # 2. CREAR USUARIO (POST /usuario)
+    # CREAR USUARIO (POST /usuario)
     # ---------------------------------------------------------
     st.subheader("Crear nuevo usuario")
     with st.form("form_crear_usuario", clear_on_submit=True):
@@ -119,43 +119,10 @@ def render_usuario() -> None:
 
     st.divider()
 
-    # ---------------------------------------------------------
-    # 3. CONSULTAR USUARIO (GET /api/usuario/<id>/completo y /usuario/<id>/...)
-    # ---------------------------------------------------------
-    st.subheader(f"Consultar usuario #{id_usuario}")
-    opcion_consulta = st.selectbox(
-        "Endpoint a consultar",
-        options=[
-            "Completo (/api/usuario/<id>/completo)",
-            "Solo ID (/usuario/<id>)",
-            "Solo nombre (/usuario/<id>/nombre)",
-            "Solo mail (/usuario/<id>/mail)",
-            "Solo rol (/usuario/<id>/rol)",
-        ],
-    )
-
-    if st.button("Consultar"):
-        with st.spinner("Consultando usuario..."):
-            if opcion_consulta.startswith("Completo"):
-                res = api._request("GET", f"/api/usuario/{id_usuario}/completo")
-            elif opcion_consulta.startswith("Solo ID"):
-                res = api.obtener_usuario(id_usuario)
-            elif opcion_consulta.startswith("Solo nombre"):
-                res = api.obtener_usuario_nombre(id_usuario)
-            elif opcion_consulta.startswith("Solo mail"):
-                res = api.obtener_usuario_mail(id_usuario)
-            else:
-                res = api.obtener_usuario_rol(id_usuario)
-
-        if res["ok"]:
-            st.json(res["data"])
-        else:
-            st.error(f"Error ({res['status_code']}): {res['data']}")
-
-    st.divider()
+  
 
     # ---------------------------------------------------------
-    # 4. MODIFICAR DATOS (PATCH /usuario/<id>/nombre | mail | contrasenia)
+    #  MODIFICAR DATOS (PATCH /usuario/<id>/nombre | mail | contrasenia)
     # ---------------------------------------------------------
     st.subheader(f"Modificar datos del usuario #{id_usuario}")
     t_nom, t_mail, t_pass = st.tabs(["Nombre", "Mail", "Contraseña"])
@@ -213,7 +180,7 @@ def render_usuario() -> None:
     st.divider()
 
     # ---------------------------------------------------------
-    # 5. ELIMINAR USUARIO (DELETE /usuario/<id>)
+    # ELIMINAR USUARIO (DELETE /usuario/<id>)
     # ---------------------------------------------------------
     st.subheader(f"Eliminar usuario #{id_usuario}")
     if st.button("Eliminar usuario"):
