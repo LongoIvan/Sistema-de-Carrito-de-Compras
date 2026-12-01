@@ -20,6 +20,7 @@ def _procesar_respuesta(response: requests.Response) -> dict:
 
 def _request(method: str, endpoint: str, json_body: dict | None = None) -> dict:
     url = f"{BASE_URL.rstrip('/')}/{endpoint.lstrip('/')}"
+    print(f"{method} {url}")
     try:
         response = requests.request(
             method=method,
@@ -46,43 +47,43 @@ def crear_usuario(nombre: str, mail: str, contrasenia: str) -> dict:
         "mail": mail,
         "contrasenia": contrasenia,
     }
-    return _request("POST", "/usuario", json_body=payload)
+    return _request("POST", "api/usuario", json_body=payload)
 
 
 def obtener_usuario(id_usuario: int) -> dict:
-    return _request("GET", f"/usuario/{id_usuario}")
+    return _request("GET", f"api/usuario/{id_usuario}")
 
 
 def obtener_usuario_completo(id_usuario: int) -> dict:
-    return _request("GET", f"/usuario/{id_usuario}/completo")
+    return _request("GET", f"api/usuario/{id_usuario}/completo")
 
 
 def obtener_usuario_nombre(id_usuario: int) -> dict:
-    return _request("GET", f"/usuario/{id_usuario}/nombre")
+    return _request("GET", f"api/usuario/{id_usuario}/nombre")
 
 
 def obtener_usuario_mail(id_usuario: int) -> dict:
-    return _request("GET", f"/usuario/{id_usuario}/mail")
+    return _request("GET", f"api/usuario/{id_usuario}/mail")
 
 
 def obtener_usuario_rol(id_usuario: int) -> dict:
-    return _request("GET", f"/usuario/{id_usuario}/rol")
+    return _request("GET", f"api/usuario/{id_usuario}/rol")
 
 
 def actualizar_usuario_nombre(id_usuario: int, nombre: str) -> dict:
-    return _request("PATCH", f"/usuario/{id_usuario}/nombre", json_body={"nombre": nombre})
+    return _request("PATCH", f"api/usuario/{id_usuario}/nombre", json_body={"nombre": nombre})
 
 
 def actualizar_usuario_mail(id_usuario: int, mail: str) -> dict:
-    return _request("PATCH", f"/usuario/{id_usuario}/mail", json_body={"mail": mail})
+    return _request("PATCH", f"api/usuario/{id_usuario}/mail", json_body={"mail": mail})
 
 
 def actualizar_usuario_contrasenia(id_usuario: int, contrasenia: str) -> dict:
-    return _request("PATCH", f"/usuario/{id_usuario}/contrasenia", json_body={"contrasenia": contrasenia})
+    return _request("PATCH", f"api/usuario/{id_usuario}/contrasenia", json_body={"contrasenia": contrasenia})
 
 
 def eliminar_usuario(id_usuario: int) -> dict:
-    return _request("DELETE", f"/usuario/{id_usuario}")
+    return _request("DELETE", f"api/usuario/{id_usuario}")
 
 
 # =========================================================
@@ -90,11 +91,11 @@ def eliminar_usuario(id_usuario: int) -> dict:
 # =========================================================
 
 def agregar_stock_producto(id_producto: int, stock: int) -> dict:
-    return _request("PATCH", f"/productos/{id_producto}/stock/agregar", json_body={"stock": stock})
+    return _request("PATCH", f"api/productos/{id_producto}/stock/agregar", json_body={"stock": stock})
 
 
 def quitar_stock_producto(id_producto: int, stock: int) -> dict:
-    return _request("PATCH", f"/productos/{id_producto}/stock/quitar", json_body={"stock": stock})
+    return _request("PATCH", f"api/productos/{id_producto}/stock/quitar", json_body={"stock": stock})
 
 
 
@@ -104,19 +105,19 @@ def listar_productos() -> dict:
 
 
 def obtener_producto(id_producto: int) -> dict:
-    return _request("GET", f"/productos/{id_producto}")
+    return _request("GET", f"api/productos/{id_producto}")
 
 
 def crear_producto(payload: dict) -> dict:
-    return _request("POST", "/productos", json_body=payload)
+    return _request("POST", "api/productos", json_body=payload)
 
 
 def actualizar_producto(id_producto: int, payload: dict) -> dict:
-    return _request("PATCH", f"/productos/{id_producto}", json_body=payload)
+    return _request("PATCH", f"api/productos/{id_producto}", json_body=payload)
 
 
 def eliminar_producto(id_producto: int) -> dict:
-    return _request("DELETE", f"/productos/{id_producto}")
+    return _request("DELETE", f"api/productos/{id_producto}")
 
 
 # =========================================================
@@ -124,7 +125,7 @@ def eliminar_producto(id_producto: int) -> dict:
 # =========================================================
 
 def crear_carrito(id_usuario: int) -> dict:
-    return _request("POST", "/carritos", json_body={"idusuario": id_usuario})
+    return _request("POST", "api/carritos", json_body={"idusuario": id_usuario})
 
 
 #Generado por ChatGPT
@@ -133,15 +134,17 @@ def listar_carritos_usuario(id_usuario: int) -> dict:
 
 
 def obtener_items_carrito(id_carrito: int) -> dict:
-    return _request("GET", f"/carritos/{id_carrito}/items")
+    return _request("GET", f"api/carritos/{id_carrito}/items")
 
 
 def finalizar_carrito(id_carrito: int) -> dict:
-    return _request("PATCH", f"/carritos/{id_carrito}/finalizar")
+    return _request("PATCH", f"api/carritos/{id_carrito}/finalizar")
 
 
 def cancelar_carrito(id_carrito: int) -> dict:
-    return _request("PATCH", f"/carritos/{id_carrito}/cancelar")
+    return _request("PATCH", f"api/carritos/{id_carrito}/cancelar")
+
+
 
 
 # =========================================================
@@ -153,22 +156,22 @@ def agregar_item_carrito(id_carrito: int, id_producto: int, cantidad: int) -> di
         "idproducto": id_producto,
         "cantidad": cantidad,
     }
-    return _request("POST", f"/carritos/{id_carrito}/items", json_body=payload)
+    return _request("POST", f"api/carritos/{id_carrito}/items", json_body=payload)
 
 
 # --- Confirmar rutas exactas y claves JSON de aumentar/disminuir con `flask routes` ---
 
-def aumentar_cantidad_item(id_carrito: int, id_producto: int, cantidad: int = 1) -> dict:
+def aumentar_cantidad_item(id_carrito: int, id_item: int, cantidad: int = 1) -> dict:
     return _request(
         "PATCH",
-        f"/carritos/{id_carrito}/items/{id_producto}/aumentar",
+        f"api/carritos/{id_carrito}/items/{id_item}/aumentar",
         json_body={"cantidad": cantidad},
     )
 
 
-def disminuir_cantidad_item(id_carrito: int, id_producto: int, cantidad: int = 1) -> dict:
+def disminuir_cantidad_item(id_carrito: int, id_item: int, cantidad: int = 1) -> dict:
     return _request(
         "PATCH",
-        f"/carritos/{id_carrito}/items/{id_producto}/disminuir",
+        f"api/carritos/{id_carrito}/items/{id_item}/disminuir",
         json_body={"cantidad": cantidad},
     )

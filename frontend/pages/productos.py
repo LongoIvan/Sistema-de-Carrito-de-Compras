@@ -90,7 +90,7 @@ def render_productos() -> None:
                 format_func=lambda x: etiquetas.get(x, str(x)),
             )
 
-            col_acc_1, col_acc_2 = st.columns(2)
+            col_acc_1, col_acc_2, col_acc_3 = st.columns(3)
 
             # Agregar al carrito pendiente (no descuenta stock hasta finalizar)
             with col_acc_1:
@@ -107,8 +107,8 @@ def render_productos() -> None:
                                 cantidad=int(cant_agregar),
                             )
                         if res_add["ok"]:
-                            st.toast("Ítem agregado al carrito.")
-                            st.success("Producto agregado al carrito pendiente.")
+                            st.toast("Producto agregado al carrito pendiente.")
+                            st.rerun()
                         else:
                             st.error(f"Error ({res_add['status_code']}): {res_add['data']}")
 
@@ -137,6 +137,31 @@ def render_productos() -> None:
                             st.rerun()
                         else:
                             st.error(f"Error ({res_stk['status_code']}): {res_stk['data']}")
+            with col_acc_3:
+                st.markdown("#### Eliminar producto")
+
+                confirmar = st.checkbox(
+                    "Confirmar eliminación",
+                    key=f"confirmar_eliminar_{id_sel}",
+                )
+
+                if st.button(
+                    "Eliminar producto",
+                    use_container_width=True,
+                    disabled=not confirmar,
+                ):
+                    with st.spinner("Eliminando producto..."):
+                        res_delete = api.eliminar_producto(int(id_sel))
+
+                    if res_delete["ok"]:
+                        _refrescar_productos()
+                        st.toast("Producto eliminado correctamente.")
+                        st.rerun()
+                    else:
+                        st.error(
+                            f"Error ({res_delete['status_code']}): "
+                            f"{res_delete['data']}"
+                        )
 
     st.divider()
 
@@ -146,8 +171,11 @@ def render_productos() -> None:
     st.subheader("Crear producto")
     with st.form("form_crear_producto", clear_on_submit=True):
         nombre = st.text_input("Nombre")
-        precio = st.number_input("Precio", min_value=0.0, value=0.0, step=100.0)
-        categoria = st.text_input("Categoría")
+        precio = st.number_input("Precio", min_value=0.01, value=0.01, step=100.0)
+        categoria = st.selectbox(
+            "Categoría",
+            options=["Electronico", "Comida"]
+        )
         descripcion = st.text_area("Descripción")
         stock_inicial = st.number_input("Stock inicial", min_value=0, value=0, step=1)
 

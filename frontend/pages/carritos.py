@@ -108,7 +108,10 @@ def render_carrito() -> None:
     with col_c:
         if opciones_carritos:
             ids_carritos = list(opciones_carritos.keys())
-
+            if "nuevo_carrito_id" in st.session_state:
+                st.session_state["sel_id_carrito"] = (
+                st.session_state.pop("nuevo_carrito_id")
+            )
             # Si el carrito anterior no pertenece al usuario,
             # se selecciona el primero de su lista.
             if st.session_state.get("sel_id_carrito") not in ids_carritos:
@@ -148,7 +151,7 @@ def render_carrito() -> None:
 
                 if nuevo_id is not None:
                     st.session_state["id_carrito"] = nuevo_id
-                    st.session_state["sel_id_carrito"] = nuevo_id
+                    st.session_state["nuevo_id_carrito"] = nuevo_id
                     st.session_state["estado_carrito"] = "Pendiente"
 
                     st.success(
@@ -225,6 +228,8 @@ def render_carrito() -> None:
     # 3. AGREGAR PRODUCTOS
     # ---------------------------------------------------------
     st.subheader("Agregar productos")
+
+    stock_por_producto = {}
 
     if not es_pendiente:
         st.info(
@@ -343,7 +348,7 @@ def render_carrito() -> None:
                 cantidad = 1
 
             nombre = it.get("nombre", f"Producto {id_producto}")
-            precio = float(it.get("precio", 0) or 0)
+            precio = float(it.get("precio_unitario", 0) or 0)
             subtotal = float(it.get("subtotal", precio * cantidad) or 0)
 
             stock_maximo = None
