@@ -1,5 +1,6 @@
 import os
 import requests
+import streamlit as st
 
 BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:5000")
 TIMEOUT = 10
@@ -17,12 +18,17 @@ def _procesar_respuesta(response: requests.Response) -> dict:
         "data": data,
     }
 
+def _obtener_sesion_http() -> requests.Session:
+    if "sesion_http" not in st.session_state:
+        st.session_state["sesion_http"] = requests.Session()
+
+    return st.session_state["sesion_http"]
 
 def _request(method: str, endpoint: str, json_body: dict | None = None) -> dict:
     url = f"{BASE_URL.rstrip('/')}/{endpoint.lstrip('/')}"
     print(f"{method} {url}")
     try:
-        response = requests.request(
+        response = _obtener_sesion_http().request(
             method=method,
             url=url,
             json=json_body,
@@ -85,6 +91,21 @@ def actualizar_usuario_contrasenia(id_usuario: int, contrasenia: str) -> dict:
 def eliminar_usuario(id_usuario: int) -> dict:
     return _request("DELETE", f"api/usuario/{id_usuario}")
 
+def login_usuario(mail: str, contrasenia: str) -> dict:
+    payload = {
+        "mail": mail,
+        "contrasenia": contrasenia
+    }
+    return _request("POST", "api/usuario/login", json_body=payload)
+
+
+def obtener_sesion_usuario() -> dict:
+    return _request("GET", "api/usuario/sesion")
+
+
+def logout_usuario() -> dict:
+    return _request("POST", "api/usuario/logout")
+
 
 # =========================================================
 # CONTROLADOR DE PRODUCTOS 
@@ -103,17 +124,51 @@ def quitar_stock_producto(id_producto: int, stock: int) -> dict:
 def listar_productos() -> dict:
     return _request("GET", "/api/productos")
 
+def obtener_producto_nombre(id_producto: int) -> dict:
+    return _request("GET", f"api/productos/{id_producto}/nombre")
 
-def obtener_producto(id_producto: int) -> dict:
-    return _request("GET", f"api/productos/{id_producto}")
+
+def obtener_producto_precio(id_producto: int) -> dict:
+    return _request("GET", f"api/productos/{id_producto}/precio")
+
+
+def obtener_producto_stock(id_producto: int) -> dict:
+    return _request("GET", f"api/productos/{id_producto}/stock")
+
+
+def obtener_producto_categoria(id_producto: int) -> dict:
+    return _request("GET", f"api/productos/{id_producto}/categoria")
+
+
+def obtener_producto_fecha(id_producto: int) -> dict:
+    return _request("GET", f"api/productos/{id_producto}/fecha")
+
+
+def obtener_producto_descripcion(id_producto: int) -> dict:
+    return _request("GET", f"api/productos/{id_producto}/descripcion")
 
 
 def crear_producto(payload: dict) -> dict:
     return _request("POST", "api/productos", json_body=payload)
 
+def actualizar_producto_nombre(id_producto: int, nombre: str) -> dict:
+    return _request("PATCH", f"api/productos/{id_producto}/nombre", json_body={"nombre": nombre})
 
-def actualizar_producto(id_producto: int, payload: dict) -> dict:
-    return _request("PATCH", f"api/productos/{id_producto}", json_body=payload)
+
+def actualizar_producto_precio(id_producto: int, precio: float) -> dict:
+    return _request("PATCH", f"api/productos/{id_producto}/precio", json_body={"precio": precio})
+
+
+def actualizar_producto_stock(id_producto: int, stock: int) -> dict:
+    return _request("PATCH", f"api/productos/{id_producto}/stock", json_body={"stock": stock})
+
+
+def actualizar_producto_categoria(id_producto: int, categoria: str) -> dict:
+    return _request("PATCH", f"api/productos/{id_producto}/categoria", json_body={"categoria": categoria})
+
+
+def actualizar_producto_descripcion(id_producto: int, descripcion: str) -> dict:
+    return _request("PATCH", f"api/productos/{id_producto}/descripcion", json_body={"descripcion": descripcion})
 
 
 def eliminar_producto(id_producto: int) -> dict:
@@ -131,6 +186,13 @@ def crear_carrito(id_usuario: int) -> dict:
 #Generado por ChatGPT
 def listar_carritos_usuario(id_usuario: int) -> dict:
     return _request("GET", f"/api/carritos/usuario/{id_usuario}")
+
+def obtener_carrito(id_carrito: int) -> dict:
+    return _request("GET", f"api/carritos/{id_carrito}")
+
+
+def obtener_total_carrito(id_carrito: int) -> dict:
+    return _request("GET", f"api/carritos/{id_carrito}/total")
 
 
 def obtener_items_carrito(id_carrito: int) -> dict:
@@ -175,3 +237,6 @@ def disminuir_cantidad_item(id_carrito: int, id_item: int, cantidad: int = 1) ->
         f"api/carritos/{id_carrito}/items/{id_item}/disminuir",
         json_body={"cantidad": cantidad},
     )
+
+def eliminar_item_carrito(id_carrito: int, id_item: int) -> dict:
+    return _request("DELETE", f"api/carritos/{id_carrito}/items/{id_item}")
