@@ -38,19 +38,28 @@ def _dialog_eliminar_usuario(id_usuario: int) -> None:
         "Si tiene carritos asociados, el servidor devolverá 409."
     )
     c1, c2 = st.columns(2)
+
     with c1:
         if st.button("Sí, eliminar", type="primary", use_container_width=True):
             with st.spinner("Eliminando usuario..."):
                 res = api.eliminar_usuario(id_usuario)
+
             if res["ok"]:
                 if st.session_state.get("id_usuario") == id_usuario:
-                    st.session_state.pop("id_usuario", None)
-                st.success(f"Usuario #{id_usuario} eliminado correctamente.")
+                    st.session_state["id_usuario"] = None
+                    st.session_state["id_carrito"] = None
+                    st.session_state["estado_carrito"] = "Sin carrito"
+                    st.session_state.pop("sel_id_carrito", None)
+                    st.session_state.pop("nuevo_carrito_id", None)
+
+                st.toast(f"Usuario #{id_usuario} eliminado correctamente.")
                 st.rerun()
+
             elif res["status_code"] == 409:
                 st.error(f"Conflicto (409): {res['data'].get('error', 'No se puede eliminar un usuario con carritos asociados')}")
             else:
                 st.error(f"Error ({res['status_code']}): {res['data']}")
+
     with c2:
         if st.button("Cancelar", use_container_width=True):
             st.rerun()
@@ -62,7 +71,7 @@ def render_usuario() -> None:
     id_actual = int(st.session_state.get("id_usuario") or 1)
 
     # ---------------------------------------------------------
-    # USUARIO ACTIVO EN SESIÓN (SIN LOGIN)
+    # # SELECCIÓN Y VALIDACIÓN DEL USUARIO ACTIVO
     # ---------------------------------------------------------
     st.subheader("Usuario activo en sesión")
     col_id, col_fijar = st.columns([2, 1])
@@ -73,12 +82,44 @@ def render_usuario() -> None:
     with col_fijar:
         st.write("")
         st.write("")
+
         if st.button("Fijar ID en sesión", type="primary", use_container_width=True):
-            st.session_state["id_usuario"] = id_usuario
-            st.toast(f"Usuario activo: #{id_usuario}")
-            st.rerun()
+            respuesta = api.obtener_usuario_completo(id_usuario)
+
+            if respuesta["ok"]:
+                if st.session_state.get("id_usuario") != id_usuario:
+                    st.session_state["id_carrito"] = None
+                    st.session_state["estado_carrito"] = "Sin carrito"
+                    st.session_state.pop("sel_id_carrito", None)
+                    st.session_state.pop("nuevo_carrito_id", None)
+
+                st.session_state["id_usuario"] = id_usuario
+                st.toast(f"Usuario activo: #{id_usuario}")
+                st.rerun()
+
+            elif respuesta["status_code"] == 404:
+                st.error("El usuario seleccionado no existe.")
+
+            else:
+                st.error("No se pudo consultar el usuario.")
+
+    id_usuario = int(st.session_state["id_usuario"])
 
     st.divider()
+
+    respuesta_usuario = api.obtener_usuario_completo(id_usuario)
+
+    if respuesta_usuario["ok"]:
+        usuario = respuesta_usuario["data"]
+
+        with st.container(border=True):
+            st.markdown("#### Datos del usuario activo")
+            st.write(f"ID: {id_usuario}")
+            st.write(f"Nombre: {usuario.get('nombre')}")
+            st.write(f"Correo: {usuario.get('mail')}")
+            st.write(f"Rol: {usuario.get('rol')}")
+    else:
+        st.error("No se pudieron obtener los datos del usuario activo.")
 
     # ---------------------------------------------------------
     # CREAR USUARIO (POST /usuario)
@@ -138,8 +179,8 @@ def render_usuario() -> None:
                     with st.spinner("Actualizando nombre..."):
                         res = api.actualizar_usuario_nombre(id_usuario, nuevo_nombre.strip())
                     if res["ok"]:
-                        st.success("Nombre actualizado.")
-                        st.json(res["data"])
+                        st.toast("Nombre actualizado correctamente.")
+                        st.rerun()
                     else:
                         st.error(f"Error ({res['status_code']}): {res['data']}")
 
@@ -154,8 +195,8 @@ def render_usuario() -> None:
                     with st.spinner("Actualizando mail..."):
                         res = api.actualizar_usuario_mail(id_usuario, nuevo_mail.strip().lower())
                     if res["ok"]:
-                        st.success("Mail actualizado.")
-                        st.json(res["data"])
+                        st.toast("Mail actualizado correctamente.")
+                        st.rerun()
                     elif res["status_code"] == 409:
                         st.error(f"Conflicto (409): {res['data'].get('error', 'El mail ya esta registrado')}")
                     else:
@@ -172,8 +213,8 @@ def render_usuario() -> None:
                     with st.spinner("Actualizando contraseña..."):
                         res = api.actualizar_usuario_contrasenia(id_usuario, nueva_pass)
                     if res["ok"]:
-                        st.success("Contraseña actualizada.")
-                        st.json(res["data"])
+                        st.toast("Contraseña actualizada correctamente.")
+                        st.rerun()
                     else:
                         st.error(f"Error ({res['status_code']}): {res['data']}")
 
@@ -183,7 +224,14 @@ def render_usuario() -> None:
     # ELIMINAR USUARIO (DELETE /usuario/<id>)
     # ---------------------------------------------------------
     st.subheader(f"Eliminar usuario #{id_usuario}")
-    if st.button("Eliminar usuario"):
+
+    usuario_autenticado = st.session_state.get("usuario_autenticado") or {}
+    es_usuario_autenticado = usuario_autenticado.get("idusuario") == id_usuario
+
+    if es_usuario_autenticado:
+        st.info("No podés eliminar tu propia cuenta mientras estás conectado.")
+
+    if st.button("Eliminar usuario", disabled=es_usuario_autenticado):
         _dialog_eliminar_usuario(id_usuario)
 
 
