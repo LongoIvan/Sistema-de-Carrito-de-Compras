@@ -34,7 +34,7 @@ def _obtener_precio_item(item: dict) -> float:
 
 
 def _consultar_estado_carrito(id_carrito: int) -> tuple[str, dict | None]:
-    res = api._request("GET", f"/api/carritos/{id_carrito}")
+    res = api.obtener_carrito(id_carrito)
     if not res["ok"]:
         return "Desconocido", res
     data = res["data"] if isinstance(res["data"], dict) else {}
@@ -43,7 +43,7 @@ def _consultar_estado_carrito(id_carrito: int) -> tuple[str, dict | None]:
 
 
 def _consultar_items_y_total(id_carrito: int) -> tuple[list[dict], float, dict | None]:
-    res_items = api._request("GET", f"/api/carritos/{id_carrito}/items")
+    res_items = api.obtener_items_carrito(id_carrito)
     if not res_items["ok"]:
         return [], 0.0, res_items
 
@@ -51,7 +51,7 @@ def _consultar_items_y_total(id_carrito: int) -> tuple[list[dict], float, dict |
     items = data_items.get("items") if isinstance(data_items.get("items"), list) else []
 
     total = 0.0
-    res_total = api._request("GET", f"/api/carritos/{id_carrito}/total")
+    res_total = api.obtener_total_carrito(id_carrito)
     if res_total["ok"] and isinstance(res_total["data"], dict):
         total = _to_float(res_total["data"].get("total"), 0.0)
     else:
@@ -87,12 +87,14 @@ def _render_grafico_stock(productos: list[dict]) -> None:
             y="Producto",
             color="Categoría",
             orientation="h",
+            text="Stock",
             title="Productos con menor stock disponible",
         )
+        fig.update_traces(textposition="outside")
         fig.update_layout(
             height=340,
             margin=dict(l=10, r=10, t=40, b=10),
-            yaxis={"categoryorder": "total ascending"},
+            yaxis={"categoryorder": "total descending"},
         )
         st.plotly_chart(fig, use_container_width=True)
     except ImportError:
@@ -144,11 +146,14 @@ def render_home() -> None:
         umbral_bajo_stock = st.number_input("Alerta bajo stock ≤", min_value=0, max_value=100, value=5, step=1)
     with c_ctx4:
         st.write("")
-        if st.button("Actualizar todo", type="primary", use_container_width=True):
-            st.rerun()
+        st.button(
+            "Actualizar todo",
+            type="primary",
+            use_container_width=True
+        )
 
     with st.spinner("Sincronizando datos con el backend..."):
-        res_usuario = api._request("GET", f"/api/usuario/{id_usuario}/completo")
+        res_usuario = api.obtener_usuario_completo(id_usuario)
         res_productos = api.listar_productos()
 
         err_carrito = None
@@ -187,32 +192,37 @@ def render_home() -> None:
     # TARJETAS PRINCIPALES
     # ---------------------------------------------------------
     k1, k2, k3, k4 = st.columns(4)
+
     with k1:
         st.metric(
             label="Productos en catálogo",
-            value=total_productos,
-            delta=f"{len(sin_stock)} sin stock / inactivos",
+            value=total_productos if res_productos["ok"] else "—",
+            delta=f"{len(sin_stock)} sin stock / inactivos"
+            if res_productos["ok"] else None,
             delta_color="inverse",
         )
+
     with k2:
         st.metric(
             label=f"Alerta bajo stock (≤ {int(umbral_bajo_stock)})",
-            value=len(bajo_stock),
-            delta_color="inverse" if bajo_stock else "normal",
+            value=len(bajo_stock) if res_productos["ok"] else "—",
         )
+
     with k3:
         st.metric(
             label="Unidades en carrito",
-            value=int(unidades_en_carrito),
+            value=int(unidades_en_carrito)
+            if id_carrito is not None and err_carrito is None else "—",
             delta=f"Estado: {estado_carrito}",
+            delta_color="off",
         )
+
     with k4:
         st.metric(
             label="Total carrito",
-            value=f"${total_carrito:,.2f}" if id_carrito is not None else "—",
+            value=f"${total_carrito:,.2f}"
+            if id_carrito is not None and err_carrito is None else "—",
         )
-
-    st.divider()
 
  
     # ---------------------------------------------------------
@@ -244,7 +254,11 @@ def render_home() -> None:
                 st.warning(f"**Stock bajo ≤ {int(umbral_bajo_stock)} ({len(bajo_stock)}):**")
                 for p in bajo_stock[:5]:
                     st.write(f"• {p.get('nombre', 'Producto')} (stock: {p.get('stock', 0)})")
-            if not sin_stock and not bajo_stock:
+            if not res_productos["ok"]:
+                st.error("No se pudo consultar el inventario.")
+            elif not productos:
+                st.info("No hay productos registrados en el catálogo.")
+            elif not sin_stock and not bajo_stock:
                 st.success("Todos los productos tienen stock suficiente.")
 
     with col_der:
@@ -265,6 +279,21 @@ def render_home() -> None:
 
     st.divider()
 
+    # ---------------------------------------------------------
+    # GRÁFICOS DE INVENTARIO
+    # ---------------------------------------------------------
+    st.subheader("Estadísticas del inventario")
+
+    if res_productos["ok"]:
+        col_stock, col_categorias = st.columns(2)
+
+        with col_stock:
+            _render_grafico_stock(productos)
+
+        with col_categorias:
+            _render_grafico_categorias(productos)
+    else:
+        st.warning("No se pudieron cargar las estadísticas del inventario.")
 
 
 render_home()
