@@ -94,27 +94,27 @@ def modificar_nombre(id):
     if not isinstance(datos, dict) or "nombre" not in datos:
         return jsonify({"error": "Datos incompletos"}), 400
 
-    nuevoNombre = datos["nombre"]
+    nuevo_nombre = datos["nombre"]
 
-    if type(nuevoNombre) is not str:
+    if type(nuevo_nombre) is not str:
         return jsonify({"error": "El nombre debe ser un texto"}), 400
 
-    nuevoNombre = nuevoNombre.strip()
+    nuevo_nombre = nuevo_nombre.strip()
 
-    if len(nuevoNombre) <= 3 or len(nuevoNombre) >= 50:
+    if len(nuevo_nombre) <= 3 or len(nuevo_nombre) >= 50:
         return jsonify({"error": "El nombre debe tener entre 4 y 49 caracteres"}), 400
 
-    if not nuevoNombre.replace(" ", "").isalpha():
+    if not nuevo_nombre.replace(" ", "").isalpha():
         return jsonify({"error": "El nombre contiene caracteres invalidos"}), 400
 
     consulta = "UPDATE usuario SET nombre = %s WHERE idusuario = %s"
 
-    filas = execute_query(consulta, (nuevoNombre, id))
+    filas = execute_query(consulta, (nuevo_nombre, id))
 
     if filas == 0:
         return jsonify({"error": "Usuario no encontrado"}), 404
 
-    return jsonify({"mensaje": "Nombre actualizado", "nombre": nuevoNombre}), 200
+    return jsonify({"mensaje": "Nombre actualizado", "nombre": nuevo_nombre}), 200
 
     
 @usuarios_bp.route("/api/usuario/<int:id>/mail", methods=["PATCH"])
@@ -124,20 +124,20 @@ def modificar_mail(id):
     if not isinstance(datos, dict) or "mail" not in datos:
         return jsonify({"error": "Datos incompletos"}), 400
 
-    nuevoMail = datos["mail"]
+    nuevo_mail = datos["mail"]
 
-    if type(nuevoMail) is not str:
+    if type(nuevo_mail) is not str:
         return jsonify({"error": "El mail debe ser un texto"}), 400
 
-    nuevoMail = nuevoMail.strip().lower()
+    nuevo_mail = nuevo_mail.strip().lower()
 
-    if len(nuevoMail) <= 5 or len(nuevoMail) >= 50:
+    if len(nuevo_mail) <= 5 or len(nuevo_mail) >= 50:
         return jsonify({"error": "El mail debe tener entre 6 y 49 caracteres"}), 400
 
-    if nuevoMail.count("@") != 1 or any(c.isspace() for c in nuevoMail):
+    if nuevo_mail.count("@") != 1 or any(c.isspace() for c in nuevo_mail):
         return jsonify({"error": "Formato de mail invalido"}), 400
 
-    parte_local, dominio = nuevoMail.split("@")
+    parte_local, dominio = nuevo_mail.split("@")
 
     if not parte_local or "." not in dominio or dominio.startswith(".") or dominio.endswith("."):
         return jsonify({"error": "Formato de mail invalido"}), 400
@@ -149,7 +149,7 @@ def modificar_mail(id):
     """
 
     try:
-        filas = execute_query(consulta, (nuevoMail, id))
+        filas = execute_query(consulta, (nuevo_mail, id))
 
     except UniqueViolation:
         return jsonify({"error": "El mail ya esta registrado"}), 409
@@ -159,7 +159,7 @@ def modificar_mail(id):
 
     return jsonify({
         "mensaje": "Mail actualizado",
-        "mail": nuevoMail
+        "mail": nuevo_mail
     }), 200
 
 @usuarios_bp.route("/api/usuario/<int:id>/contrasenia", methods=["PATCH"])
@@ -169,18 +169,18 @@ def modificar_contrasenia(id):
     if not isinstance(datos, dict) or "contrasenia" not in datos:
         return jsonify({"error": "Datos incompletos"}), 400
 
-    nuevaContra = datos["contrasenia"]
+    nueva_contrasenia = datos["contrasenia"]
 
-    if type(nuevaContra) is not str:
+    if type(nueva_contrasenia) is not str:
         return jsonify({"error": "La contraseña debe ser un texto"}), 400
 
-    if len(nuevaContra) < 8:
+    if len(nueva_contrasenia) < 8:
         return jsonify({"error": "La contraseña debe tener al menos 8 caracteres"}), 400
 
-    if not any(letra.isupper() for letra in nuevaContra):
+    if not any(letra.isupper() for letra in nueva_contrasenia):
         return jsonify({"error": "La contraseña debe contener una mayuscula"}), 400
 
-    contrasenia_hash = generate_password_hash(nuevaContra)
+    contrasenia_hash = generate_password_hash(nueva_contrasenia)
 
     consulta = "UPDATE usuario SET contrasenia = %s WHERE idusuario = %s"
     filas = execute_query(consulta, (contrasenia_hash, id))

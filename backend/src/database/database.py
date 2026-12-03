@@ -1,6 +1,7 @@
 from contextlib import closing
 import psycopg2
 from psycopg2.extras import RealDictCursor
+from flask import current_app
 
 
 def get_connection(database_url):
@@ -8,7 +9,6 @@ def get_connection(database_url):
 
 
 def fetch_all(query, params=None):
-    from flask import current_app
 
     with closing(get_connection(current_app.config["DATABASE_URL"])) as connection:
         with connection:
@@ -18,7 +18,6 @@ def fetch_all(query, params=None):
 
 
 def execute_query(query, params):
-    from flask import current_app
 
     with closing(get_connection(current_app.config["DATABASE_URL"])) as connection:
         with connection:
@@ -28,8 +27,7 @@ def execute_query(query, params):
 
 
 def execute_query_returning(query, params):
-    from flask import current_app
-
+    
     with closing(get_connection(current_app.config["DATABASE_URL"])) as connection:
         with connection:
             with connection.cursor() as cursor:

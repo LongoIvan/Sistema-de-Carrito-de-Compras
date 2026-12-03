@@ -133,12 +133,12 @@ def agregar_productos():
 
     categoria = categoria.strip()
 
-    categoriasValidas = [categoria.value for categoria in Categoria]
+    categorias_validas = [categoria.value for categoria in Categoria]
 
-    if categoria not in categoriasValidas:
+    if categoria not in categorias_validas:
         return jsonify({
             "error": "Categoria no valida",
-            "categorias_permitidas": categoriasValidas
+            "categorias_permitidas": categorias_validas
         }), 400
 
     # Validar descripcion
@@ -177,24 +177,24 @@ def modificar_precio(id):
     if not isinstance(datos, dict) or "precio" not in datos:
         return jsonify({"error": "Datos incompletos"}), 400
 
-    nuevoPrecio = datos["precio"]
+    nuevo_precio = datos["precio"]
 
-    if type(nuevoPrecio) not in (int, float):
+    if type(nuevo_precio) not in (int, float):
         return jsonify({"error": "El precio debe ser un numero"}), 400
 
-    if not math.isfinite(nuevoPrecio) or nuevoPrecio <= 0:
+    if not math.isfinite(nuevo_precio) or nuevo_precio <= 0:
         return jsonify({"error": "El precio debe ser un numero finito y mayor a 0"}), 400
 
     consulta = "UPDATE producto SET precio = %s WHERE idproducto = %s"
 
-    filas = execute_query(consulta, (nuevoPrecio, id))
+    filas = execute_query(consulta, (nuevo_precio, id))
 
     if filas == 0:
         return jsonify({"error": "Producto no encontrado"}), 404
 
     return jsonify({
         "mensaje": "Precio actualizado correctamente",
-        "precio": nuevoPrecio
+        "precio": nuevo_precio
     }), 200
 
 @productos_bp.route("/api/productos/<int:id>/stock", methods=["PATCH"])
@@ -204,15 +204,15 @@ def modificar_stock(id):
     if not isinstance(datos, dict) or "stock" not in datos:
         return jsonify({"error": "Datos incompletos"}), 400
 
-    nuevoStock = datos["stock"]
+    nuevo_stock = datos["stock"]
 
-    if type(nuevoStock) is not int:
+    if type(nuevo_stock) is not int:
         return jsonify({"error": "El stock debe ser un numero entero"}), 400
 
-    if nuevoStock < 0:
+    if nuevo_stock < 0:
         return jsonify({"error": "El stock no puede ser negativo"}), 400
 
-    activo = nuevoStock > 0
+    activo = nuevo_stock > 0
 
     consulta = """
         UPDATE producto
@@ -220,14 +220,14 @@ def modificar_stock(id):
         WHERE idproducto = %s
     """
 
-    filas = execute_query(consulta, (nuevoStock, activo, id))
+    filas = execute_query(consulta, (nuevo_stock, activo, id))
 
     if filas == 0:
         return jsonify({"error": "Producto no encontrado"}), 404
 
     return jsonify({
         "mensaje": "Stock actualizado correctamente",
-        "stock": nuevoStock,
+        "stock": nuevo_stock,
         "activo": activo
     }), 200
 
@@ -238,12 +238,12 @@ def agregar_stock(id):
     if not isinstance(datos, dict) or "stock" not in datos:
         return jsonify({"error": "Datos incompletos"}), 400
 
-    stockAgregar = datos["stock"]
+    stock_agregar = datos["stock"]
 
-    if type(stockAgregar) is not int:
+    if type(stock_agregar) is not int:
         return jsonify({"error": "El stock debe ser un numero entero"}), 400
 
-    if stockAgregar <= 0:
+    if stock_agregar <= 0:
         return jsonify({"error": "La cantidad a agregar debe ser mayor a 0"}), 400
 
     consulta = """
@@ -252,14 +252,14 @@ def agregar_stock(id):
         WHERE idproducto = %s
     """
 
-    filas = execute_query(consulta, (stockAgregar, id))
+    filas = execute_query(consulta, (stock_agregar, id))
 
     if filas == 0:
         return jsonify({"error": "Producto no encontrado"}), 404
 
     return jsonify({
         "mensaje": "Stock agregado correctamente",
-        "cantidad_agregada": stockAgregar
+        "cantidad_agregada": stock_agregar
     }), 200
 
 @productos_bp.route("/api/productos/<int:id>/stock/quitar", methods=["PATCH"])
@@ -269,12 +269,12 @@ def quitar_stock(id):
     if not isinstance(datos, dict) or "stock" not in datos:
         return jsonify({"error": "Datos incompletos"}), 400
 
-    stockQuitar = datos["stock"]
+    stock_quitar = datos["stock"]
 
-    if type(stockQuitar) is not int:
+    if type(stock_quitar) is not int:
         return jsonify({"error": "El stock debe ser un numero entero"}), 400
 
-    if stockQuitar <= 0:
+    if stock_quitar <= 0:
         return jsonify({"error": "La cantidad a quitar debe ser mayor a 0"}), 400
 
     consulta = """
@@ -286,7 +286,7 @@ def quitar_stock(id):
 
     filas = execute_query(
         consulta,
-        (stockQuitar, stockQuitar, id, stockQuitar)
+        (stock_quitar, stock_quitar, id, stock_quitar)
     )
 
     if filas == 0:
@@ -302,7 +302,7 @@ def quitar_stock(id):
 
     return jsonify({
         "mensaje": "Stock descontado correctamente",
-        "cantidad_descontada": stockQuitar
+        "cantidad_descontada": stock_quitar
     }), 200
 
 @productos_bp.route("/api/productos/<int:id>/nombre", methods=["PATCH"])
@@ -312,26 +312,26 @@ def modificar_nombre(id):
     if not isinstance(datos, dict) or "nombre" not in datos:
         return jsonify({"error": "Datos incompletos"}), 400
 
-    nuevoNombre = datos["nombre"]
+    nuevo_nombre = datos["nombre"]
 
-    if type(nuevoNombre) is not str:
+    if type(nuevo_nombre) is not str:
         return jsonify({"error": "El nombre debe ser un texto"}), 400
 
-    nuevoNombre = nuevoNombre.strip()
+    nuevo_nombre = nuevo_nombre.strip()
 
-    if not nuevoNombre:
+    if not nuevo_nombre:
         return jsonify({"error": "El nombre no puede estar vacio"}), 400
 
     consulta = "UPDATE producto SET nombre = %s WHERE idproducto = %s"
 
-    filas = execute_query(consulta, (nuevoNombre, id))
+    filas = execute_query(consulta, (nuevo_nombre, id))
 
     if filas == 0:
         return jsonify({"error": "Producto no encontrado"}), 404
 
     return jsonify({
         "mensaje": "Nombre actualizado correctamente",
-        "nombre": nuevoNombre
+        "nombre": nuevo_nombre
     }), 200
 
 @productos_bp.route("/api/productos/<int:id>/descripcion", methods=["PATCH"])
@@ -341,26 +341,26 @@ def modificar_descripcion(id):
     if not isinstance(datos, dict) or "descripcion" not in datos:
         return jsonify({"error": "Datos incompletos"}), 400
 
-    nuevaDescripcion = datos["descripcion"]
+    nueva_descripcion = datos["descripcion"]
 
-    if type(nuevaDescripcion) is not str:
+    if type(nueva_descripcion) is not str:
         return jsonify({"error": "La descripcion debe ser un texto"}), 400
 
-    nuevaDescripcion = nuevaDescripcion.strip()
+    nueva_descripcion = nueva_descripcion.strip()
 
-    if not nuevaDescripcion:
+    if not nueva_descripcion:
         return jsonify({"error": "La descripcion no puede estar vacia"}), 400
 
     consulta = "UPDATE producto SET descripcion = %s WHERE idproducto = %s"
 
-    filas = execute_query(consulta, (nuevaDescripcion, id))
+    filas = execute_query(consulta, (nueva_descripcion, id))
 
     if filas == 0:
         return jsonify({"error": "Producto no encontrado"}), 404
 
     return jsonify({
         "mensaje": "Descripcion actualizada correctamente",
-        "descripcion": nuevaDescripcion
+        "descripcion": nueva_descripcion
     }), 200
 
 @productos_bp.route("/api/productos/<int:id>/categoria", methods=["PATCH"])
@@ -370,34 +370,34 @@ def modificar_categoria(id):
     if not isinstance(datos, dict) or "categoria" not in datos:
         return jsonify({"error": "Datos incompletos"}), 400
 
-    nuevaCategoria = datos["categoria"]
+    nueva_categoria = datos["categoria"]
 
-    if type(nuevaCategoria) is not str:
+    if type(nueva_categoria) is not str:
         return jsonify({"error": "La categoria debe ser un texto"}), 400
 
-    nuevaCategoria = nuevaCategoria.strip()
+    nueva_categoria = nueva_categoria.strip()
 
-    if not nuevaCategoria:
+    if not nueva_categoria:
         return jsonify({"error": "La categoria no puede estar vacia"}), 400
 
-    categoriasValidas = [categoria.value for categoria in Categoria]
+    categorias_validas = [categoria.value for categoria in Categoria]
 
-    if nuevaCategoria not in categoriasValidas:
+    if nueva_categoria not in categorias_validas:
         return jsonify({
             "error": "Categoria no valida",
-            "categorias_permitidas": categoriasValidas
+            "categorias_permitidas": categorias_validas
         }), 400
 
     consulta = "UPDATE producto SET categoria = %s WHERE idproducto = %s"
 
-    filas = execute_query(consulta, (nuevaCategoria, id))
+    filas = execute_query(consulta, (nueva_categoria, id))
 
     if filas == 0:
         return jsonify({"error": "Producto no encontrado"}), 404
 
     return jsonify({
         "mensaje": "Categoria actualizada correctamente",
-        "categoria": nuevaCategoria
+        "categoria": nueva_categoria
     }), 200
 
 @productos_bp.route("/api/productos/<int:id>", methods=["DELETE"])

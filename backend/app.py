@@ -15,6 +15,8 @@ def create_app(test_config=None):
     database_url = app.config["DATABASE_URL"]
     if not database_url:
         raise RuntimeError("Define DATABASE_URL en el archivo .env antes de iniciar Flask.")
+    if not app.config["SECRET_KEY"]:
+        raise RuntimeError("Define SECRET_KEY en el archivo .env antes de iniciar Flask.")
 
     app.register_blueprint(usuarios_bp)
     app.register_blueprint(productos_bp)
