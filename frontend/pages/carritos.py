@@ -71,6 +71,7 @@ def render_carrito() -> None:
                 min_value=1,
                 step=1,
                 value=id_usuario_sesion,
+                key="selector_usuario_carrito",
             )
         )
 
@@ -151,7 +152,7 @@ def render_carrito() -> None:
 
                 if nuevo_id is not None:
                     st.session_state["id_carrito"] = nuevo_id
-                    st.session_state["nuevo_id_carrito"] = nuevo_id
+                    st.session_state["nuevo_carrito_id"] = nuevo_id
                     st.session_state["estado_carrito"] = "Pendiente"
 
                     st.success(
@@ -182,11 +183,18 @@ def render_carrito() -> None:
             st.error(aviso["mensaje"])
         elif aviso["nivel"] == "success":
             st.success(aviso["mensaje"])
-        if aviso.get("detalle") is not None:
-            st.json(aviso["detalle"])
+        if aviso.get("detalle") is not None and aviso["nivel"] != "success":
+            with st.expander("Ver detalles"):
+                st.json(aviso["detalle"])
 
     st.divider()
 
+
+    _render_operaciones_carrito(id_carrito)
+
+
+@st.fragment
+def _render_operaciones_carrito(id_carrito: int) -> None:
 
     # ---------------------------------------------------------
     # 2. ESTADO DEL CARRITO
@@ -213,7 +221,7 @@ def render_carrito() -> None:
     with col_refrescar:
         st.write("")
         if st.button("Refrescar", use_container_width=True):
-            st.rerun()
+            st.rerun(scope="fragment")
 
     if err_items is not None:
         st.error(
@@ -321,7 +329,7 @@ def render_carrito() -> None:
 
                 if res_add["ok"]:
                     st.toast("Producto agregado al carrito.")
-                    st.rerun()
+                    st.rerun(scope="fragment")
                 else:
                     st.error(
                         f"Error ({res_add['status_code']}): {res_add['data']}"
@@ -390,7 +398,7 @@ def render_carrito() -> None:
                                 )
 
                             if res_dec["ok"]:
-                                st.rerun()
+                                st.rerun(scope="fragment")
                             else:
                                 st.error(
                                     f"Error ({res_dec['status_code']}): "
@@ -422,7 +430,7 @@ def render_carrito() -> None:
                                 )
 
                             if res_inc["ok"]:
-                                st.rerun()
+                                st.rerun(scope="fragment")
                             else:
                                 st.error(
                                     f"Error ({res_inc['status_code']}): "
@@ -443,7 +451,7 @@ def render_carrito() -> None:
 
                             if res_rm["ok"]:
                                 st.toast("Producto eliminado del carrito.")
-                                st.rerun()
+                                st.rerun(scope="fragment")
                             else:
                                 st.error(
                                     f"Error ({res_rm['status_code']}): "
@@ -486,6 +494,7 @@ def render_carrito() -> None:
 
             if res_fin["ok"]:
                 st.session_state["estado_carrito"] = "Finalizado"
+                st.session_state["nuevo_carrito_id"] = id_carrito
                 st.session_state["ultimo_aviso_carrito"] = {
                     "nivel": "success",
                     "mensaje": f"Carrito #{id_carrito} finalizado correctamente. Stock descontado.",
@@ -518,6 +527,7 @@ def render_carrito() -> None:
 
             if res_can["ok"]:
                 st.session_state["estado_carrito"] = "Cancelado"
+                st.session_state["nuevo_carrito_id"] = id_carrito
                 st.session_state["ultimo_aviso_carrito"] = {
                     "nivel": "success",
                     "mensaje": f"Carrito #{id_carrito} cancelado correctamente.",

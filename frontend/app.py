@@ -146,9 +146,10 @@ def main() -> None:
         st.page_link(pagina_carrito)
         st.divider()
 
+    nav.run()
+    
     _render_sidebar_contexto()
 
-    nav.run()
 
 
 if __name__ == "__main__":
