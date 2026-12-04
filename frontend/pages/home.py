@@ -90,11 +90,38 @@ def _render_grafico_stock(productos: list[dict]) -> None:
             text="Stock",
             title="Productos con menor stock disponible",
         )
-        fig.update_traces(textposition="outside")
+        fig.update_traces(
+            textposition="outside",
+            textfont=dict(size=14),
+            cliponaxis=False
+        )
+
+        fig.update_traces(
+            textposition="outside",
+            textfont=dict(size=17),
+            cliponaxis=False
+        )
+
         fig.update_layout(
-            height=340,
-            margin=dict(l=10, r=10, t=40, b=10),
-            yaxis={"categoryorder": "total descending"},
+            height=420,
+            margin=dict(l=10, r=30, t=55, b=20),
+            font=dict(size=16),
+            title_font=dict(size=20),
+            legend=dict(
+                font=dict(size=16),
+                title_font=dict(size=17)
+            ),
+            hoverlabel=dict(font_size=16),
+            xaxis=dict(
+                tickfont=dict(size=16),
+                title_font=dict(size=17)
+            ),
+            yaxis=dict(
+                categoryorder="total descending",
+                tickfont=dict(size=17),
+                title_font=dict(size=17),
+                automargin=True
+            )
         )
         st.plotly_chart(fig, use_container_width=True)
     except ImportError:
@@ -124,7 +151,19 @@ def _render_grafico_categorias(productos: list[dict]) -> None:
             hole=0.45,
             title="Distribución del catálogo por categoría",
         )
-        fig.update_layout(height=340, margin=dict(l=10, r=10, t=40, b=10))
+        fig.update_traces(
+            textfont=dict(size=20),
+            textposition="inside"
+        )
+
+        fig.update_layout(
+            height=420,
+            margin=dict(l=10, r=10, t=55, b=20),
+            font=dict(size=16),
+            title_font=dict(size=20),
+            legend=dict(font=dict(size=16)),
+            hoverlabel=dict(font_size=16)
+        )
         st.plotly_chart(fig, use_container_width=True)
     except ImportError:
         st.bar_chart(conteo_cat, height=320)
