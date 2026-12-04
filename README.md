@@ -68,10 +68,6 @@ Sistema-de-Carrito-de-Compras/
 │       ├── database/
 │       │   ├── carrito.sql
 │       │   ├── database.py
-│       │   ├── migracion_001.sql
-│       │   ├── migracion_002.sql
-│       │   ├── migracion_003.sql
-│       │   ├── migrar_contrasenias.py
 │       │   └── crear_administrador.py
 │       ├── models/
 │       │   ├── model_carrito.py
@@ -85,6 +81,8 @@ Sistema-de-Carrito-de-Compras/
 │           └── validaciones.py
 │
 ├── frontend/
+│   ├── assets/
+│   │   └── icons/
 │   ├── app.py
 │   ├── pages/
 │   │   ├── carritos.py
@@ -191,11 +189,9 @@ El archivo `.env` contiene información privada y no debe compartirse ni subirse
 6. Abrir el archivo `backend/src/database/carrito.sql`.
 7. Ejecutar el script completo.
 
-El archivo SQL contiene la estructura actualizada de la base de datos, incluyendo las modificaciones correspondientes a las migraciones 001, 002 y 003.
+El archivo SQL contiene la estructura completa y definitiva de la base de datos, incluyendo sus tablas, relaciones, índices y restricciones de integridad.
 
 No contiene registros iniciales ni contraseñas. Primero deberá crearse un administrador mediante el procedimiento indicado a continuación.
-
-No es necesario ejecutar las migraciones adicionales en instalaciones nuevas.
 
 El nombre de la base de datos deberá coincidir con el configurado en `DATABASE_URL`.
 
@@ -211,33 +207,14 @@ El programa solicita nombre, correo electrónico, contraseña y confirmación. L
 
 Los usuarios registrados posteriormente mediante la API reciben el rol Cliente.
 
-### Actualización de bases de datos anteriores
+### Instalaciones anteriores
 
-Para instalaciones que utilizan la estructura original, se conservan los siguientes archivos de migración:
+Si se dispone de una base de datos con una estructura antigua,
+se recomienda realizar una copia de seguridad y crear una nueva
+base de datos utilizando el archivo carrito.sql.
 
-| Orden | Archivo | Finalidad |
-|---|---|---|
-| 1 | `migracion_001.sql` | Actualizar la restricción de eliminación de usuarios. |
-| 2 | `migracion_002.sql` | Incorporar restricciones de integridad. |
-| 3 | `migracion_003.sql` | Eliminar las tablas obsoletas. |
-
-Antes de ejecutar las migraciones, realizar una copia de seguridad y comprobar cuáles ya fueron aplicadas.
-
-Las migraciones no deben ejecutarse nuevamente si ya fueron aplicadas.
-
-Antes de ejecutar la tercera migración, verificar que las tablas obsoletas estén vacías y no tengan dependencias.
-
-### Migración de contraseñas
-
-Para bases de datos anteriores que todavía contienen contraseñas en texto plano, ejecutar desde la raíz del repositorio:
-
-```powershell
-python -m backend.src.database.migrar_contrasenias
-```
-
-Este procedimiento convierte las contraseñas existentes en hashes, conservando las credenciales de acceso de los usuarios.
-
-No es necesario realizar este procedimiento en instalaciones nuevas.
+Este procedimiento no conserva automáticamente los registros
+de la base de datos anterior.
 
 ### Verificación de la base de datos
 

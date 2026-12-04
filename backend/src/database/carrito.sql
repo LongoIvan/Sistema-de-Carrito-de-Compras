@@ -1,7 +1,6 @@
 -- =====================================================
 -- SISTEMA DE CARRITO DE COMPRAS
 -- Base de datos PostgreSQL
--- Incluye las migraciones 001, 002 y 003.
 -- Ejecutar sobre una base de datos vacia.
 -- =====================================================
 
