@@ -1,5 +1,12 @@
 from flask import Blueprint, jsonify, request
-import math
+from backend.src.security.validaciones import (
+    MAX_ENTERO,
+    MAX_NOMBRE_PRODUCTO,
+    MAX_DESCRIPCION,
+    entero_valido,
+    precio_valido,
+    texto_valido
+)
 from backend.src.database.database import fetch_all, execute_query
 from backend.src.models.model_productos import Categoria
 from psycopg2.errors import ForeignKeyViolation, RestrictViolation
@@ -113,17 +120,17 @@ def agregar_productos():
     descripcion = datos["descripcion"]
 
     # Validar nombre
-    if not isinstance(nombre, str) or not nombre.strip():
+    if not texto_valido(nombre, MAX_NOMBRE_PRODUCTO):
         return jsonify({"error": "Nombre invalido"}), 400
 
     nombre = nombre.strip()
 
     # Validar precio
-    if type(precio) not in (int, float) or not math.isfinite(precio) or precio <= 0:
+    if not precio_valido(precio):
         return jsonify({"error": "Precio invalido"}), 400
 
     # Validar stock
-    if type(stock) is not int or stock < 0:
+    if not entero_valido(stock):
         return jsonify({"error": "Stock invalido"}), 400
 
     
@@ -142,7 +149,7 @@ def agregar_productos():
         }), 400
 
     # Validar descripcion
-    if not isinstance(descripcion, str) or not descripcion.strip():
+    if not texto_valido(descripcion, MAX_DESCRIPCION):
         return jsonify({"error": "Descripcion invalida"}), 400
 
     descripcion = descripcion.strip()
@@ -182,8 +189,10 @@ def modificar_precio(id):
     if type(nuevo_precio) not in (int, float):
         return jsonify({"error": "El precio debe ser un numero"}), 400
 
-    if not math.isfinite(nuevo_precio) or nuevo_precio <= 0:
-        return jsonify({"error": "El precio debe ser un numero finito y mayor a 0"}), 400
+    if not precio_valido(nuevo_precio):
+        return jsonify({
+            "error": "Precio fuera de rango o con mas de dos decimales"
+        }), 400
 
     consulta = "UPDATE producto SET precio = %s WHERE idproducto = %s"
 
@@ -209,8 +218,8 @@ def modificar_stock(id):
     if type(nuevo_stock) is not int:
         return jsonify({"error": "El stock debe ser un numero entero"}), 400
 
-    if nuevo_stock < 0:
-        return jsonify({"error": "El stock no puede ser negativo"}), 400
+    if not entero_valido(nuevo_stock):
+        return jsonify({"error": "Stock fuera de rango"}), 400
 
     activo = nuevo_stock > 0
 
@@ -243,18 +252,31 @@ def agregar_stock(id):
     if type(stock_agregar) is not int:
         return jsonify({"error": "El stock debe ser un numero entero"}), 400
 
-    if stock_agregar <= 0:
-        return jsonify({"error": "La cantidad a agregar debe ser mayor a 0"}), 400
+    if not entero_valido(stock_agregar, 1):
+        return jsonify({"error": "Cantidad a agregar fuera de rango"}), 400
 
     consulta = """
         UPDATE producto
         SET stock = stock + %s, activo = TRUE
-        WHERE idproducto = %s
+        WHERE idproducto = %s AND stock <= %s
     """
 
-    filas = execute_query(consulta, (stock_agregar, id))
+    filas = execute_query(
+        consulta,
+        (stock_agregar, id, MAX_ENTERO - stock_agregar)
+    )
 
     if filas == 0:
+        producto = fetch_all(
+            "SELECT idproducto FROM producto WHERE idproducto = %s",
+            (id,)
+        )
+
+        if producto:
+            return jsonify({
+                "error": "Se supera el stock maximo permitido"
+            }), 400
+
         return jsonify({"error": "Producto no encontrado"}), 404
 
     return jsonify({
@@ -274,8 +296,8 @@ def quitar_stock(id):
     if type(stock_quitar) is not int:
         return jsonify({"error": "El stock debe ser un numero entero"}), 400
 
-    if stock_quitar <= 0:
-        return jsonify({"error": "La cantidad a quitar debe ser mayor a 0"}), 400
+    if not entero_valido(stock_quitar, 1):
+        return jsonify({"error": "Cantidad a quitar fuera de rango"}), 400
 
     consulta = """
         UPDATE producto
@@ -319,8 +341,8 @@ def modificar_nombre(id):
 
     nuevo_nombre = nuevo_nombre.strip()
 
-    if not nuevo_nombre:
-        return jsonify({"error": "El nombre no puede estar vacio"}), 400
+    if not texto_valido(nuevo_nombre, MAX_NOMBRE_PRODUCTO):
+        return jsonify({"error": "Nombre invalido o demasiado largo"}), 400
 
     consulta = "UPDATE producto SET nombre = %s WHERE idproducto = %s"
 
@@ -348,8 +370,8 @@ def modificar_descripcion(id):
 
     nueva_descripcion = nueva_descripcion.strip()
 
-    if not nueva_descripcion:
-        return jsonify({"error": "La descripcion no puede estar vacia"}), 400
+    if not texto_valido(nueva_descripcion, MAX_DESCRIPCION):
+        return jsonify({"error": "Descripcion invalida o demasiado larga"}), 400
 
     consulta = "UPDATE producto SET descripcion = %s WHERE idproducto = %s"
 

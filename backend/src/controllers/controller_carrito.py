@@ -11,6 +11,9 @@ from backend.src.database.database import (
     get_connection
 )
 
+from backend.src.security.validaciones import entero_valido
+
+
 carritos_bp = Blueprint("carritos", __name__)
 
 
@@ -23,7 +26,7 @@ def crear_carrito():
 
     idusuario = datos["idusuario"]
 
-    if type(idusuario) is not int or idusuario <= 0:
+    if not entero_valido(idusuario, 1):
         return jsonify({"error": "ID de usuario invalido"}), 400
 
     usuarios = fetch_all(
@@ -53,7 +56,7 @@ def crear_carrito():
 @carritos_bp.route("/api/carritos/usuario/<int:idusuario>", methods=["GET"])
 def listar_carritos_usuario(idusuario):
 
-    if idusuario <= 0:
+    if not entero_valido(idusuario, 1):
         return jsonify({"error": "ID de usuario invalido"}), 400
 
     # 1. Verificar que el usuario exista

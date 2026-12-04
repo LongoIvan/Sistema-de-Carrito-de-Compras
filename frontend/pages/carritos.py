@@ -17,7 +17,7 @@ def _extraer_id_carrito(data) -> int | None:
 
 
 def _consultar_estado_carrito(id_carrito: int) -> tuple[str | None, dict | None]:
-    res = api._request("GET", f"/api/carritos/{id_carrito}")
+    res = api.obtener_carrito(id_carrito)
     if not res["ok"]:
         return None, res
     data = res["data"]
@@ -26,7 +26,7 @@ def _consultar_estado_carrito(id_carrito: int) -> tuple[str | None, dict | None]
 
 
 def _consultar_items_y_total(id_carrito: int) -> tuple[list[dict], float, dict | None]:
-    res_items = api._request("GET", f"/api/carritos/{id_carrito}/items")
+    res_items = api.obtener_items_carrito(id_carrito)
     if not res_items["ok"]:
         return [], 0.0, res_items
 
@@ -34,7 +34,7 @@ def _consultar_items_y_total(id_carrito: int) -> tuple[list[dict], float, dict |
     items = data_items.get("items") if isinstance(data_items.get("items"), list) else []
 
     total = 0.0
-    res_total = api._request("GET", f"/api/carritos/{id_carrito}/total")
+    res_total = api.obtener_total_carrito(id_carrito)
     if res_total["ok"] and isinstance(res_total["data"], dict):
         try:
             total = float(res_total["data"].get("total", 0.0))
@@ -52,7 +52,13 @@ def _consultar_items_y_total(id_carrito: int) -> tuple[list[dict], float, dict |
 
 
 def render_carrito() -> None:
-    st.title("Carrito de Compras e Ítems")
+    usuario = st.session_state["usuario_autenticado"]
+    es_admin = usuario["rol"] == "Administrador"
+
+    st.title(
+        "Carrito de Compras e Ítems"
+        if es_admin else "Mis carritos"
+    )
 
     id_usuario_sesion = int(st.session_state.get("id_usuario") or 1)
     id_carrito_sesion = st.session_state.get("id_carrito")
@@ -64,16 +70,23 @@ def render_carrito() -> None:
 
     col_u, col_c, col_crear = st.columns([1.5, 2, 1.5])
 
-    with col_u:
-        id_usuario = int(
-            st.number_input(
-                "ID de usuario",
-                min_value=1,
-                step=1,
-                value=id_usuario_sesion,
-                key="selector_usuario_carrito",
+    if es_admin:
+        with col_u:
+            id_usuario = int(
+                st.number_input(
+                    "ID de usuario",
+                    min_value=1,
+                    step=1,
+                    value=id_usuario_sesion,
+                    key="selector_usuario_carrito",
+                )
             )
-        )
+
+    else:
+        id_usuario = usuario["idusuario"]
+        with col_u:
+            st.caption("Mi cuenta")
+            st.write(usuario["nombre"])
 
     st.session_state["id_usuario"] = id_usuario
 
@@ -83,6 +96,9 @@ def render_carrito() -> None:
     if usuario_anterior != id_usuario:
         st.session_state.pop("id_carrito", None)
         st.session_state.pop("sel_id_carrito", None)
+        st.session_state.pop("nuevo_carrito_id", None)
+        st.session_state.pop("ultimo_aviso_carrito", None)
+        st.session_state["estado_carrito"] = "Sin carrito"
         st.session_state["usuario_carrito_anterior"] = id_usuario
 
     # Consultar los carritos del usuario seleccionado
@@ -130,6 +146,7 @@ def render_carrito() -> None:
         else:
             id_carrito = None
             st.session_state.pop("id_carrito", None)
+            st.session_state["estado_carrito"] = "Sin carrito"
             st.info("Este usuario todavía no tiene carritos.")
 
     with col_crear:
@@ -141,11 +158,7 @@ def render_carrito() -> None:
             use_container_width=True,
         ):
             with st.spinner("Creando carrito pendiente..."):
-                res_crear = api._request(
-                    "POST",
-                    "/api/carritos",
-                    json_body={"idusuario": id_usuario},
-                )
+                res_crear = api.crear_carrito(id_usuario)
 
             if res_crear["ok"]:
                 nuevo_id = _extraer_id_carrito(res_crear["data"])
@@ -318,13 +331,10 @@ def _render_operaciones_carrito(id_carrito: int) -> None:
                 disabled=id_prod_add is None,
             ):
                 with st.spinner("Agregando producto..."):
-                    res_add = api._request(
-                        "POST",
-                        f"/api/carritos/{id_carrito}/items",
-                        json_body={
-                            "idproducto": int(id_prod_add),
-                            "cantidad": cant_add,
-                        },
+                    res_add = api.agregar_item_carrito(
+                        id_carrito,
+                        int(id_prod_add),
+                        cant_add
                     )
 
                 if res_add["ok"]:
@@ -391,11 +401,7 @@ def _render_operaciones_carrito(id_carrito: int) -> None:
                             disabled=cantidad <= 1,
                         ):
                             with st.spinner("Actualizando cantidad..."):
-                                res_dec = api._request(
-                                    "PATCH",
-                                    f"/api/carritos/{id_carrito}/items/{id_item}/disminuir",
-                                    json_body={"cantidad": 1},
-                                )
+                                res_dec = api.disminuir_cantidad_item(id_carrito, id_item, 1)
 
                             if res_dec["ok"]:
                                 st.rerun(scope="fragment")
@@ -423,11 +429,7 @@ def _render_operaciones_carrito(id_carrito: int) -> None:
                             ),
                         ):
                             with st.spinner("Actualizando cantidad..."):
-                                res_inc = api._request(
-                                    "PATCH",
-                                    f"/api/carritos/{id_carrito}/items/{id_item}/aumentar",
-                                    json_body={"cantidad": 1},
-                                )
+                                res_inc = api.aumentar_cantidad_item(id_carrito, id_item, 1)
 
                             if res_inc["ok"]:
                                 st.rerun(scope="fragment")
@@ -444,10 +446,7 @@ def _render_operaciones_carrito(id_carrito: int) -> None:
                             use_container_width=True,
                         ):
                             with st.spinner("Eliminando producto..."):
-                                res_rm = api._request(
-                                    "DELETE",
-                                    f"/api/carritos/{id_carrito}/items/{id_item}",
-                                )
+                                res_rm = api.eliminar_item_carrito(id_carrito, id_item)
 
                             if res_rm["ok"]:
                                 st.toast("Producto eliminado del carrito.")
@@ -490,7 +489,7 @@ def _render_operaciones_carrito(id_carrito: int) -> None:
     with col_fin:
         if st.button("Finalizar compra", type="primary", use_container_width=True, disabled=not es_pendiente):
             with st.spinner("Validando disponibilidad, stock y procesando compra..."):
-                res_fin = api._request("PATCH", f"/api/carritos/{id_carrito}/finalizar")
+                res_fin = api.finalizar_carrito(id_carrito)
 
             if res_fin["ok"]:
                 st.session_state["estado_carrito"] = "Finalizado"
@@ -523,7 +522,7 @@ def _render_operaciones_carrito(id_carrito: int) -> None:
     with col_can:
         if st.button("Cancelar carrito", use_container_width=True, disabled=not es_pendiente):
             with st.spinner("Cancelando carrito..."):
-                res_can = api._request("PATCH", f"/api/carritos/{id_carrito}/cancelar")
+                res_can = api.cancelar_carrito(id_carrito)
 
             if res_can["ok"]:
                 st.session_state["estado_carrito"] = "Cancelado"

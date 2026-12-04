@@ -66,42 +66,49 @@ def _dialog_eliminar_usuario(id_usuario: int) -> None:
 
 
 def render_usuario() -> None:
-    st.title("Gestión de Usuarios")
+    usuario_autenticado = st.session_state["usuario_autenticado"]
+    es_admin = usuario_autenticado["rol"] == "Administrador"
+
+    st.title("Gestión de Usuarios" if es_admin else "Mi perfil")
+
+    if not es_admin:
+        st.session_state["id_usuario"] = usuario_autenticado["idusuario"]
 
     id_actual = int(st.session_state.get("id_usuario") or 1)
 
     # ---------------------------------------------------------
     # # SELECCIÓN Y VALIDACIÓN DEL USUARIO ACTIVO
     # ---------------------------------------------------------
-    st.subheader("Usuario activo en sesión")
-    col_id, col_fijar = st.columns([2, 1])
-    with col_id:
-        id_usuario = int(
-            st.number_input("ID de usuario", min_value=1, step=1, value=id_actual)
-        )
-    with col_fijar:
-        st.write("")
-        st.write("")
+    if es_admin:
+        st.subheader("Usuario activo en sesión")
+        col_id, col_fijar = st.columns([2, 1])
+        with col_id:
+            id_usuario = int(
+                st.number_input("ID de usuario", min_value=1, step=1, value=id_actual)
+            )
+        with col_fijar:
+            st.write("")
+            st.write("")
 
-        if st.button("Fijar ID en sesión", type="primary", use_container_width=True):
-            respuesta = api.obtener_usuario_completo(id_usuario)
+            if st.button("Fijar ID en sesión", type="primary", use_container_width=True):
+                respuesta = api.obtener_usuario_completo(id_usuario)
 
-            if respuesta["ok"]:
-                if st.session_state.get("id_usuario") != id_usuario:
-                    st.session_state["id_carrito"] = None
-                    st.session_state["estado_carrito"] = "Sin carrito"
-                    st.session_state.pop("sel_id_carrito", None)
-                    st.session_state.pop("nuevo_carrito_id", None)
+                if respuesta["ok"]:
+                    if st.session_state.get("id_usuario") != id_usuario:
+                        st.session_state["id_carrito"] = None
+                        st.session_state["estado_carrito"] = "Sin carrito"
+                        st.session_state.pop("sel_id_carrito", None)
+                        st.session_state.pop("nuevo_carrito_id", None)
 
-                st.session_state["id_usuario"] = id_usuario
-                st.toast(f"Usuario activo: #{id_usuario}")
-                st.rerun()
+                    st.session_state["id_usuario"] = id_usuario
+                    st.toast(f"Usuario activo: #{id_usuario}")
+                    st.rerun()
 
-            elif respuesta["status_code"] == 404:
-                st.error("El usuario seleccionado no existe.")
+                elif respuesta["status_code"] == 404:
+                    st.error("El usuario seleccionado no existe.")
 
-            else:
-                st.error("No se pudo consultar el usuario.")
+                else:
+                    st.error("No se pudo consultar el usuario.")
 
     id_usuario = int(st.session_state["id_usuario"])
 
@@ -124,47 +131,48 @@ def render_usuario() -> None:
     # ---------------------------------------------------------
     # CREAR USUARIO (POST /usuario)
     # ---------------------------------------------------------
-    st.subheader("Crear nuevo usuario")
-    with st.form("form_crear_usuario", clear_on_submit=True):
-        nombre = st.text_input("Nombre", placeholder="Juan Perez")
-        mail = st.text_input("Correo electrónico", placeholder="juan@gmail.com")
-        contrasenia = st.text_input(
-            "Contraseña",
-            type="password",
-            help="Mínimo 8 caracteres y al menos una letra mayúscula.",
-        )
-        enviar = st.form_submit_button("Crear usuario")
-
-        if enviar:
-            err = (
-                _validar_nombre_local(nombre)
-                or _validar_mail_local(mail)
-                or _validar_contrasenia_local(contrasenia)
+    if es_admin:
+        st.subheader("Crear nuevo usuario")
+        with st.form("form_crear_usuario", clear_on_submit=True):
+            nombre = st.text_input("Nombre", placeholder="Juan Perez")
+            mail = st.text_input("Correo electrónico", placeholder="juan@gmail.com")
+            contrasenia = st.text_input(
+                "Contraseña",
+                type="password",
+                help="Mínimo 8 caracteres y al menos una letra mayúscula.",
             )
-            if err:
-                st.warning(err)
-            else:
-                with st.spinner("Registrando usuario..."):
-                    res = api.crear_usuario(
-                        nombre=nombre.strip(),
-                        mail=mail.strip().lower(),
-                        contrasenia=contrasenia,
-                    )
-                if res["ok"]:
-                    st.success("Usuario creado correctamente.")
-                    st.json(res["data"])
-                elif res["status_code"] == 409:
-                    st.error(f"Conflicto (409): {res['data'].get('error', 'El mail ya esta registrado')}")
-                else:
-                    st.error(f"Error ({res['status_code']}): {res['data']}")
+            enviar = st.form_submit_button("Crear usuario")
 
-    st.divider()
+            if enviar:
+                err = (
+                    _validar_nombre_local(nombre)
+                    or _validar_mail_local(mail)
+                    or _validar_contrasenia_local(contrasenia)
+                )
+                if err:
+                    st.warning(err)
+                else:
+                    with st.spinner("Registrando usuario..."):
+                        res = api.crear_usuario(
+                            nombre=nombre.strip(),
+                            mail=mail.strip().lower(),
+                            contrasenia=contrasenia,
+                        )
+                    if res["ok"]:
+                        st.success("Usuario creado correctamente.")
+                        st.json(res["data"])
+                    elif res["status_code"] == 409:
+                        st.error(f"Conflicto (409): {res['data'].get('error', 'El mail ya esta registrado')}")
+                    else:
+                        st.error(f"Error ({res['status_code']}): {res['data']}")
+
+        st.divider()
 
   
 
-    # ---------------------------------------------------------
-    #  MODIFICAR DATOS (PATCH /usuario/<id>/nombre | mail | contrasenia)
-    # ---------------------------------------------------------
+        # ---------------------------------------------------------
+        #  MODIFICAR DATOS (PATCH /usuario/<id>/nombre | mail | contrasenia)
+        # ---------------------------------------------------------
     st.subheader(f"Modificar datos del usuario #{id_usuario}")
     t_nom, t_mail, t_pass = st.tabs(["Nombre", "Mail", "Contraseña"])
 
@@ -223,16 +231,17 @@ def render_usuario() -> None:
     # ---------------------------------------------------------
     # ELIMINAR USUARIO (DELETE /usuario/<id>)
     # ---------------------------------------------------------
-    st.subheader(f"Eliminar usuario #{id_usuario}")
+    if es_admin:
+        st.subheader(f"Eliminar usuario #{id_usuario}")
 
-    usuario_autenticado = st.session_state.get("usuario_autenticado") or {}
-    es_usuario_autenticado = usuario_autenticado.get("idusuario") == id_usuario
+        usuario_autenticado = st.session_state.get("usuario_autenticado") or {}
+        es_usuario_autenticado = usuario_autenticado.get("idusuario") == id_usuario
 
-    if es_usuario_autenticado:
-        st.info("No podés eliminar tu propia cuenta mientras estás conectado.")
+        if es_usuario_autenticado:
+            st.info("No podés eliminar tu propia cuenta mientras estás conectado.")
 
-    if st.button("Eliminar usuario", disabled=es_usuario_autenticado):
-        _dialog_eliminar_usuario(id_usuario)
+        if st.button("Eliminar usuario", disabled=es_usuario_autenticado):
+            _dialog_eliminar_usuario(id_usuario)
 
 
 render_usuario()

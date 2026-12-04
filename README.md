@@ -4,10 +4,26 @@ Proyecto de desarrollo de un sistema de carrito de compras, compuesto por una AP
 
 El sistema permite gestionar usuarios, productos, stock y carritos de compras, utilizando una base de datos relacional para almacenar y administrar la información.
 
+## Contenido
+
+- [Instalación y configuración](#instalación-y-configuración)
+- [Configuración de la base de datos](#configuración-de-la-base-de-datos)
+- [Ejecución del backend](#ejecución-del-backend)
+- [Levantar frontend](#levantar-frontend)
+- [Endpoints disponibles](#endpoints-disponibles)
+- [Roles y permisos](#roles-y-permisos)
+- [Ejemplos de solicitudes HTTP](#ejemplos-de-solicitudes-http)
+- [Seguridad e integridad de los datos](#seguridad-e-integridad-de-los-datos)
+- [Pruebas realizadas](#pruebas-realizadas)
+
+---
+
 ## Funcionalidades principales
 
 - Registro, modificación y eliminación de usuarios.
 - Inicio y cierre de sesión.
+- Autenticación y autorización mediante roles Administrador y Cliente.
+- Protección CSRF de operaciones autenticadas.
 - Almacenamiento seguro de contraseñas mediante hashing.
 - Gestión de productos, categorías, precios y stock.
 - Creación, consulta, finalización y cancelación de carritos.
@@ -28,6 +44,7 @@ El sistema permite gestionar usuarios, productos, stock y carritos de compras, u
 | psycopg2 | Conexión entre Python y PostgreSQL |
 | python-dotenv | Gestión de variables de entorno |
 | Werkzeug | Hashing y verificación de contraseñas |
+| Flask-Limiter | Limitación de solicitudes |
 | Streamlit | Interfaz gráfica |
 | Requests | Comunicación HTTP |
 | Postman | Pruebas de endpoints |
@@ -54,11 +71,18 @@ Sistema-de-Carrito-de-Compras/
 │       │   ├── migracion_001.sql
 │       │   ├── migracion_002.sql
 │       │   ├── migracion_003.sql
-│       │   └── migrar_contrasenias.py
-│       └── models/
-│           ├── model_carrito.py
-│           ├── model_item_carrito.py
-│           └── model_usuarios.py
+│       │   ├── migrar_contrasenias.py
+│       │   └── crear_administrador.py
+│       ├── models/
+│       │   ├── model_carrito.py
+│       │   ├── model_item_carrito.py
+│       │   ├── model_productos.py
+│       │   └── model_usuarios.py
+│       └── security/
+│           ├── auth.py
+│           ├── csrf.py
+│           ├── limiter.py
+│           └── validaciones.py
 │
 ├── frontend/
 │   ├── app.py
@@ -87,6 +111,8 @@ Herramientas recomendadas:
 - Visual Studio Code.
 - pgAdmin 4.
 - Postman.
+
+---
 
 ## Instalación y configuración
 
@@ -126,6 +152,7 @@ Configurar las siguientes variables:
 ```env
 DATABASE_URL=postgresql://postgres:usuario@localhost:5432/carrito
 SECRET_KEY=TU_CLAVE_SECRETA
+SESSION_COOKIE_SECURE=false
 ```
 
 La variable `DATABASE_URL` contiene los datos necesarios para establecer la conexión con PostgreSQL.
@@ -146,7 +173,11 @@ python -c "import secrets; print(secrets.token_hex(32))"
 
 Copiar el resultado en la variable `SECRET_KEY`.
 
+`SESSION_COOKIE_SECURE=false` permite utilizar cookies mediante HTTP durante el desarrollo local. En producción, utilizar HTTPS y configurar esta variable como `true`.
+
 El archivo `.env` contiene información privada y no debe compartirse ni subirse al repositorio.
+
+---
 
 ## Configuración de la base de datos
 
@@ -162,11 +193,23 @@ El archivo `.env` contiene información privada y no debe compartirse ni subirse
 
 El archivo SQL contiene la estructura actualizada de la base de datos, incluyendo las modificaciones correspondientes a las migraciones 001, 002 y 003.
 
-No contiene registros iniciales ni contraseñas. Los usuarios y productos deberán registrarse mediante el sistema.
+No contiene registros iniciales ni contraseñas. Primero deberá crearse un administrador mediante el procedimiento indicado a continuación.
 
 No es necesario ejecutar las migraciones adicionales en instalaciones nuevas.
 
 El nombre de la base de datos deberá coincidir con el configurado en `DATABASE_URL`.
+
+### Creación del primer administrador
+
+Desde la raíz del repositorio, con el entorno virtual activado:
+
+```powershell
+python -m backend.src.database.crear_administrador
+```
+
+El programa solicita nombre, correo electrónico, contraseña y confirmación. La contraseña se almacena mediante hashing. El procedimiento impide crear otro administrador si ya existe uno registrado.
+
+Los usuarios registrados posteriormente mediante la API reciben el rol Cliente.
 
 ### Actualización de bases de datos anteriores
 
@@ -215,6 +258,8 @@ AND table_type = 'BASE TABLE'
 ORDER BY table_name;
 ```
 
+---
+
 ## Ejecución del backend
 
 Desde la raíz del repositorio, ejecutar:
@@ -239,7 +284,7 @@ El modo debug está destinado exclusivamente al desarrollo local.
 
 ## Endpoints disponibles
 
-La API cuenta con 39 endpoints distribuidos entre cuatro controladores.
+La API cuenta con 40 endpoints distribuidos entre cuatro controladores.
 
 Las respuestas se devuelven en formato JSON y pueden contener objetos, listas, mensajes de confirmación o mensajes de error, según la operación realizada.
 
@@ -287,6 +332,7 @@ Las respuestas se devuelven en formato JSON y pueden contener objetos, listas, m
 | Método | Ruta | Descripción |
 |---|---|---|
 | POST | `/api/carritos` | Crear carrito |
+| GET | `/api/carritos/usuario/<idusuario>` | Listar carritos de un usuario |
 | GET | `/api/carritos/<id>` | Consultar carrito |
 | GET | `/api/carritos/<id>/total` | Calcular importe total |
 | GET | `/api/carritos/<id>/items` | Consultar productos del carrito |
@@ -302,13 +348,30 @@ Las respuestas se devuelven en formato JSON y pueden contener objetos, listas, m
 | PATCH | `/api/carritos/<idcarrito>/items/<iditem>/disminuir` | Disminuir cantidad |
 | DELETE | `/api/carritos/<idcarrito>/items/<iditem>` | Eliminar item |
 
-Los parámetros `<id>`, `<idcarrito>` e `<iditem>` deben reemplazarse por sus respectivos identificadores numéricos.
+Los parámetros `<id>`, `<idusuario>`, `<idcarrito>` e `<iditem>` deben reemplazarse por sus respectivos identificadores numéricos.
 
 Para consultar las rutas registradas en Flask:
 
 ```powershell
 python -m flask --app backend.app routes
 ```
+
+---
+
+## Roles y permisos
+
+| Operación | Administrador | Cliente |
+|---|---|---|
+| Consultar productos | Sí | Sí |
+| Gestionar productos y stock | Sí | No |
+| Registrar usuarios | Sí | No |
+| Consultar y modificar perfiles | Todos | Propio |
+| Eliminar usuarios | Clientes | No |
+| Gestionar carritos e items | Todos | Propios |
+
+No se permite eliminar administradores ni eliminar la propia cuenta mediante el endpoint de eliminación de usuarios. Los carritos finalizados o cancelados no pueden modificarse, independientemente del rol.
+
+---
 
 ## Ejemplos de solicitudes HTTP
 
@@ -319,6 +382,8 @@ Content-Type: application/json
 ```
 
 ### Registrar usuario
+
+Requiere una sesión de administrador y un token CSRF.
 
 **POST** `/api/usuario`
 
@@ -341,9 +406,19 @@ Content-Type: application/json
 }
 ```
 
-Las solicitudes relacionadas con una sesión deben conservar la cookie recibida durante el inicio de sesión.
+Las solicitudes autenticadas deben conservar la cookie recibida durante el inicio de sesión.
+
+El login y la consulta exitosa de sesión devuelven el token CSRF en el encabezado `X-CSRF-Token`. Las operaciones autenticadas que modifican información, incluyendo el cierre de sesión, deben enviar ese token mediante el encabezado:
+
+```text
+X-CSRF-Token: TOKEN_RECIBIDO
+```
+
+En Postman, conservar la cookie de sesión y agregar el encabezado con el token recibido. Las consultas GET no requieren este token. El cierre de sesión requiere autenticación y devuelve HTTP 401 si no existe una sesión activa.
 
 ### Agregar producto
+
+Requiere una sesión de administrador y un token CSRF.
 
 **POST** `/api/productos`
 
@@ -388,8 +463,11 @@ Los identificadores utilizados en los ejemplos son ilustrativos y deben correspo
 | 201 Created | Registro creado correctamente |
 | 400 Bad Request | Datos inválidos o incumplimiento de una validación |
 | 401 Unauthorized | Credenciales incorrectas o ausencia de sesión activa |
+| 403 Forbidden | Permisos insuficientes o token CSRF ausente o inválido |
 | 404 Not Found | Recurso no encontrado |
 | 409 Conflict | Conflicto con el estado o la integridad de los datos |
+| 413 Content Too Large | Solicitud demasiado grande |
+| 429 Too Many Requests | Límite de solicitudes superado |
 | 500 Internal Server Error | Error interno del servidor |
 
 ## Funcionamiento del carrito
@@ -412,6 +490,8 @@ Durante la gestión de un carrito:
 - El stock se descuenta al finalizar correctamente la compra.
 - Si cambia la disponibilidad de los productos antes de finalizar, el carrito puede corregirse y permanecer pendiente para una nueva confirmación.
 
+---
+
 ## Seguridad e integridad de los datos
 
 El backend incorpora los siguientes mecanismos:
@@ -420,6 +500,14 @@ El backend incorpora los siguientes mecanismos:
 - Verificación de credenciales durante el inicio de sesión.
 - Gestión de sesiones mediante cookies de Flask.
 - Cookies configuradas con `HttpOnly` y `SameSite=Lax`.
+- Sesiones con una duración de ocho horas, sin renovación automática.
+- Autorización basada en roles y propiedad de los recursos.
+- Protección CSRF mediante tokens aleatorios y comparación segura.
+- Invalidación de sesiones cuando se modifica la contraseña.
+- Limitación del login a cinco solicitudes por minuto por dirección IP.
+- Límite de 64 KiB para los cuerpos de solicitudes procesados.
+- Encabezados HTTP `Cache-Control: no-store` y `X-Content-Type-Options: nosniff`.
+- Validación de identificadores, cantidades, precios y límites numéricos.
 - Consultas SQL parametrizadas.
 - Validación de los datos recibidos.
 - Restricciones de unicidad y claves foráneas.
@@ -433,11 +521,21 @@ El backend incorpora los siguientes mecanismos:
 
 El proyecto se encuentra en etapa de desarrollo.
 
-La autenticación mediante sesiones está implementada, pero todavía no se exige una sesión activa ni se verifica la autorización del usuario en todos los endpoints.
+Las operaciones de gestión requieren autenticación y autorización. El login y la consulta de sesión son accesibles sin autenticación previa, aunque la consulta devuelve HTTP 401 si no existe una sesión válida.
+
+El login acepta datos JSON y no requiere un token CSRF previo. No se ha habilitado una política CORS permisiva.
+
+El limitador utiliza almacenamiento en memoria. Sus contadores se reinician al reiniciar el proceso. Para producción se recomienda almacenamiento compartido y una estrategia de limitación adaptada a la infraestructura.
+
+Las sesiones se almacenan en cookies firmadas. El cierre de sesión elimina la cookie del cliente, pero no implementa una lista de revocación de cookies previamente copiadas.
+
+Se recomienda utilizar una clave secreta aleatoria, mantener las dependencias actualizadas y desactivar el modo debug en producción.
 
 La configuración actual permite cookies de sesión mediante HTTP para facilitar las pruebas locales. Para un entorno de producción deberá utilizarse HTTPS y habilitarse `SESSION_COOKIE_SECURE`.
 
 El archivo SQL actualizado contiene únicamente la estructura de la base de datos, sin registros iniciales, credenciales ni información personal.
+
+---
 
 ## Pruebas realizadas
 
@@ -463,9 +561,21 @@ Entre los escenarios comprobados se encuentran:
 - Prevención de modificaciones sobre carritos finalizados o cancelados.
 - Manejo de restricciones de integridad referencial.
 
-Estas verificaciones corresponden a pruebas manuales de desarrollo y no constituyen una suite automatizada exhaustiva.
+También se realizaron pruebas mediante PowerShell, Streamlit y el cliente de pruebas de Flask:
+
+- Permisos de administradores y clientes.
+- Rechazo de accesos a recursos de otros usuarios y solicitudes sin autenticación.
+- Validación de tokens CSRF y limitación de intentos de inicio de sesión.
+- Invalidación de sesiones por cambios de contraseña y vencimiento efectivo de sesiones.
+- Validación de cantidades inválidas y superiores al stock.
+- Conservación de datos ante operaciones rechazadas.
+- Autenticación del administrador en una base de datos secundaria.
+
+Estas verificaciones corresponden a pruebas de desarrollo y no constituyen una suite automatizada exhaustiva.
 
 También se verificó la instalación desde cero de la estructura SQL sobre una base de datos temporal, comprobando la creación de las cuatro tablas, las 13 restricciones, el índice único de correos electrónicos, la ausencia de registros iniciales y la inserción de un producto con generación automática de su identificador.
+
+---
 
 ## Control de versiones
 

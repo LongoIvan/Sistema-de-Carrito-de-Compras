@@ -1,10 +1,22 @@
-from flask import Blueprint, request, jsonify, session
+from flask import Blueprint, request, jsonify, session, g
 from werkzeug.security import generate_password_hash, check_password_hash
 from backend.src.database.database import execute_query, fetch_all
 from psycopg2.errors import UniqueViolation, ForeignKeyViolation, RestrictViolation
 
 
+from backend.src.security.limiter import limiter
+from backend.src.security.auth import (
+    generar_firma_credenciales,
+    obtener_usuario_autenticado
+)
+from backend.src.security.csrf import generar_token_csrf
+
+
 usuarios_bp = Blueprint("usuarios", __name__)
+
+HASH_FICTICIO = generate_password_hash(
+    "CredencialFicticiaNoValida"
+)
 
 
 @usuarios_bp.route("/api/usuario/<int:id>/completo", methods=["GET"])
@@ -174,8 +186,10 @@ def modificar_contrasenia(id):
     if type(nueva_contrasenia) is not str:
         return jsonify({"error": "La contraseña debe ser un texto"}), 400
 
-    if len(nueva_contrasenia) < 8:
-        return jsonify({"error": "La contraseña debe tener al menos 8 caracteres"}), 400
+    if not 8 <= len(nueva_contrasenia) <= 128:
+        return jsonify({
+            "error": "La contraseña debe tener entre 8 y 128 caracteres"
+        }), 400
 
     if not any(letra.isupper() for letra in nueva_contrasenia):
         return jsonify({"error": "La contraseña debe contener una mayuscula"}), 400
@@ -187,6 +201,9 @@ def modificar_contrasenia(id):
 
     if filas == 0:
         return jsonify({"error": "Usuario no encontrado"}), 404
+
+    if session.get("idusuario") == id:
+        session.clear()
 
     return jsonify({"mensaje": "Contraseña actualizada"}), 200
 
@@ -237,7 +254,7 @@ def agregar_usuario():
         return jsonify({"error": "Mail invalido"}), 400
 
     # Validar contraseña
-    if type(contrasenia) is not str or len(contrasenia) < 8:
+    if type(contrasenia) is not str or not 8 <= len(contrasenia) <= 128:
         return jsonify({"error": "Contraseña invalida"}), 400
 
     if not any(letra.isupper() for letra in contrasenia):
@@ -267,7 +284,16 @@ def agregar_usuario():
 @usuarios_bp.route("/api/usuario/<int:id>", methods=["DELETE"])
 def eliminar_usuario(id):
 
-    consulta = "DELETE FROM usuario WHERE idusuario = %s"
+    if g.usuario["idusuario"] == id:
+        return jsonify({
+            "error": "No puedes eliminar tu propia cuenta"
+        }), 403
+
+    consulta = """
+        DELETE FROM usuario
+        WHERE idusuario = %s
+        AND rol = 'Cliente'
+    """
 
     try:
         filas = execute_query(consulta, (id,))
@@ -278,6 +304,16 @@ def eliminar_usuario(id):
         }), 409
 
     if filas == 0:
+        resultado = fetch_all(
+            "SELECT rol FROM usuario WHERE idusuario = %s",
+            (id,)
+        )
+
+        if resultado and resultado[0]["rol"] == "Administrador":
+            return jsonify({
+                "error": "No se puede eliminar una cuenta administrativa"
+            }), 403
+
         return jsonify({"error": "Usuario no encontrado"}), 404
 
     return jsonify({
@@ -285,6 +321,7 @@ def eliminar_usuario(id):
     }), 200
 
 @usuarios_bp.route("/api/usuario/login", methods=["POST"])
+@limiter.limit("5 per minute")
 def login_usuario():
 
     datos = request.get_json(silent=True)
@@ -306,7 +343,12 @@ def login_usuario():
 
     mail = mail.strip().lower()
 
-    if not mail or not contrasenia:
+    if (
+        not mail
+        or len(mail) > 49
+        or not contrasenia
+        or len(contrasenia) > 128
+    ):
         return jsonify({"error": "Credenciales invalidas"}), 400
     consulta = """
         SELECT idusuario, nombre, mail, contrasenia, rol
@@ -317,15 +359,30 @@ def login_usuario():
     resultado = fetch_all(consulta, (mail,))
 
     if not resultado:
+        check_password_hash(HASH_FICTICIO, contrasenia)
         return jsonify({"error": "Credenciales incorrectas"}), 401
 
     usuario = resultado[0]
 
-    if not check_password_hash(usuario["contrasenia"], contrasenia):
+    try:
+        contrasenia_valida = check_password_hash(
+            usuario["contrasenia"],
+            contrasenia
+        )
+    except (ValueError, TypeError):
+        contrasenia_valida = False
+
+    if not contrasenia_valida:
         return jsonify({"error": "Credenciales incorrectas"}), 401
     
     session.clear()
+    session.permanent = True
     session["idusuario"] = usuario["idusuario"]
+    session["firma_credenciales"] = generar_firma_credenciales(
+        usuario["contrasenia"]
+    )
+
+    generar_token_csrf()
 
     return jsonify({
         "mensaje": "Inicio de sesion correcto",
@@ -338,24 +395,15 @@ def login_usuario():
 @usuarios_bp.route("/api/usuario/sesion", methods=["GET"])
 def consultar_sesion():
 
-    idusuario = session.get("idusuario")
+    usuario = obtener_usuario_autenticado()
 
-    if idusuario is None:
-        return jsonify({"error": "No hay una sesion activa"}), 401
+    if usuario is None:
+        return jsonify({
+            "error": "No hay una sesion activa"
+        }), 401
 
-    consulta = """
-        SELECT idusuario, nombre, mail, rol
-        FROM usuario
-        WHERE idusuario = %s
-    """
+    return jsonify(usuario), 200
 
-    resultado = fetch_all(consulta, (idusuario,))
-
-    if not resultado:
-        session.clear()
-        return jsonify({"error": "Usuario no encontrado"}), 404
-
-    return jsonify(resultado[0]), 200
 
 @usuarios_bp.route("/api/usuario/logout", methods=["POST"])
 def logout_usuario():

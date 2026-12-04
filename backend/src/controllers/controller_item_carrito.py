@@ -6,6 +6,7 @@ from flask import Blueprint, jsonify, request, current_app
 
 # Base de datos
 from backend.src.database.database import get_connection
+from backend.src.security.validaciones import entero_valido
 
 items_carrito_bp = Blueprint("items_carrito", __name__)
 
@@ -19,10 +20,10 @@ def agregar_item(idcarrito):
     idproducto = datos.get("idproducto")
     cantidad = datos.get("cantidad")
 
-    if type(idproducto) is not int or idproducto <= 0:
+    if not entero_valido(idproducto, 1):
         return jsonify({"error": "ID de producto invalido"}), 400
 
-    if type(cantidad) is not int or cantidad <= 0:
+    if not entero_valido(cantidad, 1):
         return jsonify({"error": "Cantidad invalida"}), 400
 
     with closing(get_connection(current_app.config["DATABASE_URL"])) as connection:
@@ -164,7 +165,7 @@ def aumentar_cantidad(idcarrito, iditem):
 
     cantidad = datos.get("cantidad")
 
-    if type(cantidad) is not int or cantidad <= 0:
+    if not entero_valido(cantidad, 1):
         return jsonify({"error": "Cantidad invalida"}), 400
 
     with closing(get_connection(current_app.config["DATABASE_URL"])) as connection:
@@ -272,7 +273,7 @@ def disminuir_cantidad(idcarrito, iditem):
 
     cantidad = datos.get("cantidad")
 
-    if type(cantidad) is not int or cantidad <= 0:
+    if not entero_valido(cantidad, 1):
         return jsonify({"error": "Cantidad invalida"}), 400
 
     with closing(get_connection(current_app.config["DATABASE_URL"])) as connection:

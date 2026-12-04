@@ -436,7 +436,13 @@ def _render_modificar_producto(
 # ---------------------------------------------------------
 
 def render_productos() -> None:
-    st.title("Catálogo y Gestión de Productos")
+    usuario = st.session_state["usuario_autenticado"]
+    es_admin = usuario["rol"] == "Administrador"
+
+    st.title(
+        "Catálogo y Gestión de Productos"
+        if es_admin else "Catálogo de productos"
+    )
 
     col_top_1, col_top_2 = st.columns([3, 1])
 
@@ -541,7 +547,8 @@ def render_productos() -> None:
             )
 
             if id_sel is None:
-                _render_crear_producto()
+                if es_admin:
+                    _render_crear_producto()
                 return
 
             producto = productos_por_id[id_sel]
@@ -550,33 +557,37 @@ def render_productos() -> None:
 
             st.divider()
 
-            col_acc_1, col_acc_2, col_acc_3 = st.columns(3)
+            if es_admin:
+                col_acc_1, col_acc_2, col_acc_3 = st.columns(3)
 
-            with col_acc_1:
+                with col_acc_1:
+                    _render_agregar_carrito(id_sel, producto)
+
+                with col_acc_2:
+                    _render_administrar_stock(id_sel, producto)
+
+                with col_acc_3:
+                    st.markdown("#### Eliminar producto")
+
+                    if st.button(
+                        "Eliminar producto",
+                        use_container_width=True
+                    ):
+                        _dialog_eliminar_producto(
+                            id_sel,
+                            producto.get("nombre", "")
+                        )
+
+                st.divider()
+
+                _render_modificar_producto(id_sel, producto)
+            else:
                 _render_agregar_carrito(id_sel, producto)
-
-            with col_acc_2:
-                _render_administrar_stock(id_sel, producto)
-
-            with col_acc_3:
-                st.markdown("#### Eliminar producto")
-
-                if st.button(
-                    "Eliminar producto",
-                    use_container_width=True
-                ):
-                    _dialog_eliminar_producto(
-                        id_sel,
-                        producto.get("nombre", "")
-                    )
-
-            st.divider()
-
-            _render_modificar_producto(id_sel, producto)
 
     st.divider()
 
-    _render_crear_producto()
+    if es_admin:
+        _render_crear_producto()
 
 
 render_productos()

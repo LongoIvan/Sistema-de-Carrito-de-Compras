@@ -62,7 +62,16 @@ def _verificar_sesion() -> bool:
         usuario = respuesta["data"]
         st.session_state["usuario_autenticado"] = usuario
 
-        if st.session_state["id_usuario"] is None:
+        es_admin = usuario["rol"] == "Administrador"
+
+        if not es_admin or st.session_state["id_usuario"] is None:
+            if st.session_state["id_usuario"] != usuario["idusuario"]:
+                st.session_state["id_carrito"] = None
+                st.session_state["estado_carrito"] = "Sin carrito"
+                st.session_state.pop("sel_id_carrito", None)
+                st.session_state.pop("nuevo_carrito_id", None)
+                st.session_state.pop("selector_usuario_carrito", None)
+
             st.session_state["id_usuario"] = usuario["idusuario"]
 
         return True
@@ -87,6 +96,7 @@ def _render_sidebar_contexto() -> None:
 
         if usuario:
             st.write(f"**Sesión iniciada:** {usuario['nombre']}")
+            st.write(f"**Rol:** {usuario['rol']}")
             st.divider()
 
         st.write(f"**Usuario activo:** {f'#{id_usuario}' if id_usuario else 'No fijado'}")
@@ -120,15 +130,38 @@ def main() -> None:
         nav.run()
         return
 
-    pagina_home = st.Page("pages/home.py", title="Home", icon="📊", default=True)
-    pagina_usuario = st.Page("pages/usuarios.py", title="Usuarios", icon="👤")
-    pagina_producto = st.Page("pages/productos.py", title="Productos", icon="📦")
-    pagina_carrito = st.Page("pages/carritos.py", title="Carrito", icon="🛍️")
+    usuario = st.session_state["usuario_autenticado"]
+    es_admin = usuario["rol"] == "Administrador"
+
+    pagina_home = st.Page(
+        "pages/home.py", title="Inicio", icon="📊", default=True
+    )
+    pagina_usuario = st.Page(
+        "pages/usuarios.py",
+        title="Usuarios" if es_admin else "Mi perfil",
+        icon="👤"
+    )
+    pagina_producto = st.Page(
+        "pages/productos.py",
+        title="Productos" if es_admin else "Catálogo",
+        icon="📦"
+    )
+    pagina_carrito = st.Page(
+        "pages/carritos.py",
+        title="Carritos" if es_admin else "Mis carritos",
+        icon="🛍️"
+    )
+
+    seccion = "Gestión" if es_admin else "Mi cuenta"
 
     nav = st.navigation(
         {
             "General": [pagina_home],
-            "Gestión": [pagina_usuario, pagina_producto, pagina_carrito],
+            seccion: [
+                pagina_usuario,
+                pagina_producto,
+                pagina_carrito
+            ],
         },
         position="hidden"
     )
@@ -140,7 +173,7 @@ def main() -> None:
         st.caption("General")
         st.page_link(pagina_home)
 
-        st.caption("Gestión")
+        st.caption(seccion)
         st.page_link(pagina_usuario)
         st.page_link(pagina_producto)
         st.page_link(pagina_carrito)

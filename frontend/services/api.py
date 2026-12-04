@@ -28,13 +28,43 @@ def _request(method: str, endpoint: str, json_body: dict | None = None) -> dict:
     url = f"{BASE_URL.rstrip('/')}/{endpoint.lstrip('/')}"
     print(f"{method} {url}")
     try:
-        response = _obtener_sesion_http().request(
+        sesion_http = _obtener_sesion_http()
+
+        response = sesion_http.request(
             method=method,
             url=url,
             json=json_body,
             timeout=TIMEOUT,
         )
-        return _procesar_respuesta(response)
+        token_csrf = response.headers.get("X-CSRF-Token")
+
+        if token_csrf:
+            sesion_http.headers["X-CSRF-Token"] = token_csrf
+
+        if (
+            endpoint.strip("/") == "api/usuario/logout"
+            and response.ok
+        ):
+            sesion_http.headers.pop("X-CSRF-Token", None)
+
+        resultado = _procesar_respuesta(response)
+
+        rutas_sesion = {
+            "api/usuario/login",
+            "api/usuario/sesion",
+            "api/usuario/logout"
+        }
+
+        if (
+            resultado["status_code"] == 401
+            and endpoint.strip("/") not in rutas_sesion
+            and st.session_state.get("usuario_autenticado")
+        ):
+            _obtener_sesion_http().close()
+            st.session_state.clear()
+            st.rerun()
+
+        return resultado
     except requests.RequestException as exc:
         return {
             "ok": False,
